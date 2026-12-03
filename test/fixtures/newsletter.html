@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="color-scheme" content="light dark">
+<style>
+.wrapper { max-width: 600px; }
+.cards { display: flex; gap: 16px; }
+@media (prefers-color-scheme: dark) {
+    .wrapper { background-color: #111111; }
+}
+@font-face { font-family: Brand; src: url(https://fonts.example.com/brand.woff2); }
+</style>
+</head>
+<body style="background-color: #ffffff; color: #222222">
+<!--[if mso]><table width="600"><tr><td><![endif]-->
+<div class="wrapper" style="border-radius: 8px; padding: 16px">
+<p>Hello</p>
+<div class="cards"><div>One</div><div>Two</div></div>
+<img src="data:image/png;base64,iVBORw0KGgo=" width="10">
+<img src="cid:logo@example.test" alt="Logo" width="120">
+<img src="https://cdn.example.com/hero.png">
+<a href="http://localhost:8080/reset?token=1">Reset</a>
+<a href="http://shop.example.com/">Shop</a>
+<a href="/relative">Relative</a>
+<!--[if !mso]><!--><p class="modern">Modern clients only</p><!--<![endif]-->
+<svg width="10" height="10"><rect width="10" height="10"></rect></svg>
+</div>
+<!--[if mso]></td></tr></table><![endif]-->
+</body>
+</html>

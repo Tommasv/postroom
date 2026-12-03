@@ -1,0 +1,252 @@
+# Deadletter
+
+A local SMTP inbox for development. Your app sends mail to Deadletter instead of real recipients; Deadletter
+stores it, shows it, and tells you how it will fare in Outlook, Gmail, Apple Mail and other clients.
+
+It is a drop-in replacement for MailHog: same ports, same relaxed SMTP behaviour and the MailHog v1/v2 HTTP API that
+existing tests use.
+
+**Nothing ever leaves your machine.** Deadletter has no relay, no forwarding, no webhooks, no version check and no
+telemetry. Link and image checks run offline. The preview never loads remote images unless you ask for it.
+
+## Quick start
+
+```bash
+docker compose up
+```
+
+- SMTP: `localhost:1025` (no TLS, any or no credentials)
+- Web UI and API: <http://localhost:8025>
+
+Or build the image once and run it anywhere:
+
+```bash
+docker build --target runtime -t deadletter .
+docker run -d --name deadletter -v deadletter-data:/app/data -p 1025:1025 -p 8025:8025 deadletter
+```
+
+Point your application's SMTP settings at `localhost:1025` (or `deadletter:1025` from another container on the same
+Docker network) and send a message. To try it without an app:
+
+```bash
+docker compose run --rm dev npm run sample -- host.docker.internal:1025
+```
+
+## What you get
+
+- **Inbox**: list, full-text search (`to:`, `from:`, `subject:`, `project:`, `has:attachment`, `is:unread`,
+  `is:pinned`), live updates, optional desktop notifications, HTML/text/source/headers/raw views, attachments and
+  embedded `cid:` images. Pinned messages survive clean-ups and retention.
+- **Bulk actions and filters**: select messages (click the avatar, Shift for a range) to mark read or unread, pin or
+  delete them together; filter by project and by recipient. Shortcuts: `j`/`k` move, `x` select, `#` delete,
+  `p` pin, `u` mark unread, `Esc` clear the selection, `/` search.
+- **Projects**: messages are grouped by the app that sent them: the `X-Deadletter-Project` header if present,
+  otherwise the SMTP HELO name (`shop.example.test` → `shop`), otherwise the sending container's name on a Docker
+  network (looked up only through Docker's embedded DNS) or its IP address. Filter and clear the inbox per project.
+- **Check a template without sending it**: drop an `.eml` or `.html` file on the inbox (or `POST` it to
+  `/api/messages/import`), or run the `deadletter check` command line tool.
+- **Baselines**: mark a message as the baseline for its subject (flag button or `PUT /api/messages/:id/baseline`).
+  Every later version with the same subject from the same project is compared with it; a lower score, new risky
+  features or more errors are flagged in the list and in the message.
+- **Compare versions**: send the email again after a change and compare it with the earlier one: score change, new
+  or fixed risky features, side-by-side previews and a line diff of the HTML and text.
+- **Links & codes**: every link and one-time code in a message, ready to copy, and the same data in the API for tests.
+- **SMTP fault simulation**: answer `451` (try again later), `550` (rejected) or accept slowly, for all recipients
+  or only matching ones, with a probability, to test retries, bounces and timeouts.
+- **Compatibility score** per client and overall (share of the email's HTML and CSS features each client supports).
+- **Client checks**: for each client a list of HTML and CSS features it does not (or only partly) support, each with
+  the line in the HTML source, the caniemail notes and a suggested fix. Switch to "By feature" for a support matrix.
+- **Approximate previews** per client and width (320–1024 px), with dark mode, blocked images and Gmail clipping.
+  The Outlook for Windows preview draws VML shapes (bulletproof buttons, `v:rect` backgrounds) from `<!--[if mso]>`
+  blocks, so you can see whether the Outlook fallback works.
+- **Inbox list preview**: how the subject and preview text (preheader) look in webmail, phone and desktop lists, with
+  checks for "View in browser" boilerplate, short or repeated preview text.
+- **General checks**: links and images pointing to local or development hosts, relative URLs, `http://`, missing
+  `alt`, missing `cid:` parts, Gmail's 102 kB clipping limit and 16 kB `<style>` limit, missing text part.
+- **Plain text and attachments**: HTML links missing from the text part, a text part much shorter than the HTML or
+  containing HTML tags; blocked attachment types, file names with unencoded special characters (shown as "noname" in
+  Outlook), attachments without a name, attachments over 10 MB.
+- **Subject**: length versus mobile truncation, emoji that classic Outlook shows as boxes, garbled UTF-8 and headers
+  that are not MIME-encoded.
+- **Calendar invites**: `text/calendar` parts are shown as an event card (time, place, organizer, attendees) and checked
+  for what Outlook and Gmail need to treat them as invitations: METHOD, UID, DTSTART, VTIMEZONE, ORGANIZER.
+- **Export**: download the checks as Markdown for an issue or a colleague (`GET /api/messages/:id/report.md`).
+- **Settings in the UI**: retention and extra local hosts, plus re-checking all messages.
+- **Embedded images**: dimensions and weight read offline from `cid:` and `data:` images; stretched images,
+  missing high-resolution versions, heavy or oversized files.
+- **Accessibility**: text contrast (WCAG AA), vague link text, skipped heading levels, layout tables without
+  `role="presentation"`, missing `lang`.
+- **Deliverability**: missing From or Subject, `List-Unsubscribe` and one-click unsubscribe (RFC 8058) required by
+  Gmail and Yahoo for bulk senders, Message-ID and Date.
+
+### Clients
+
+| Client | Data |
+|---|---|
+| Outlook for Windows (classic) | caniemail `outlook/windows` |
+| New Outlook for Windows | caniemail `outlook/outlook-com` (proxy: it uses the Outlook.com engine) |
+| Outlook.com | caniemail `outlook/outlook-com` |
+| Gmail web, Android, iOS | caniemail `gmail/*` (Google accounts) |
+| Apple Mail macOS, iOS | caniemail `apple-mail/*` |
+| Seznam Email | no public data exists; only general safety rules are applied |
+
+### How accurate is it?
+
+There are two different things here, and the UI keeps them apart.
+
+- **Support checks** are deterministic: Deadletter parses the HTML and CSS and looks every feature up in the
+  [caniemail](https://www.caniemail.com) dataset (latest tested version per client). They are as good as that data,
+  which is partly several years old. A finding means "this client is known not to support this", not "the email
+  will break".
+- **Previews** are approximations. Deadletter removes what each client does not support, applies Outlook's
+  conditional comments, simulates dark mode and Gmail clipping, then renders the result in your browser. This is
+  close for clients built on browser engines (Apple Mail, Gmail, Outlook.com, new Outlook). It is only a rough sketch
+  for classic Outlook for Windows, which renders with the Word engine; nothing short of the real client shows that
+  faithfully.
+
+## API for tests
+
+Wait for a message instead of sleeping:
+
+```bash
+curl "http://localhost:8025/api/messages/wait?to=user@example.test&timeout=10000"
+```
+
+| Method and path | Description |
+|---|---|
+| `GET /api/messages?query=&from=&to=&subject=&since=&limit=&offset=` | List and search |
+| `GET /api/messages/wait?…&timeout=ms` | First matching message, waiting up to `timeout`; `408` if none arrives |
+| `GET /api/messages/:id` | Parsed message (headers, HTML, text, attachments) |
+| `GET /api/messages/:id/raw` | Original `.eml` |
+| `GET /api/messages/:id/report` | Client checks as JSON |
+| `GET /api/messages/:id/preview?client=&dark=1&images=none\|local\|all` | Approximate preview HTML |
+| `GET /api/messages/:id/attachments/:index` | Attachment download |
+| `PATCH /api/messages/:id` | `{"read": true}`, `{"pinned": true}` |
+| `DELETE /api/messages/:id`, `DELETE /api/messages?source=&keepPinned=1` | Delete one, all or one project |
+| `GET /api/messages/:id/links`, `GET /api/messages/:id/codes` | Links and one-time codes for tests |
+| `GET /api/messages/:id/previous`, `GET /api/messages/:id/diff/:other` | Earlier version and a diff against it |
+| `POST /api/messages/import?source=&name=` | Import an `.eml` (`message/rfc822`) or HTML (`text/html`) body |
+| `PUT /api/messages/:id/baseline`, `DELETE …/baseline` | Set or remove the baseline for the message's subject |
+| `GET /api/sources` | Projects with message counts |
+| `GET /api/recipients?source=` | Recipients with message counts |
+| `POST /api/messages/bulk` | `{"ids": [...], "action": "delete\|read\|unread\|pin\|unpin"}` |
+| `GET /api/settings`, `PUT /api/settings` | Retention and extra local hosts, stored in the database |
+| `POST /api/messages/recheck` | Run all checks again on every message |
+| `GET /api/messages/:id/report.md` | Checks as Markdown |
+| `GET /api/faults`, `PUT /api/faults` | SMTP fault simulation: `{"mode": "off\|reject\|tempfail\|delay", ...}` |
+| `GET /api/events` | Server-sent events: `created`, `deleted`, `updated`, `faults` |
+| `GET /api/info`, `GET /api/health` | Metadata and health |
+
+MailHog-compatible endpoints: `GET /api/v2/messages`, `GET /api/v2/search?kind=from|to|containing&query=`,
+`GET|DELETE /api/v1/messages`, `GET|DELETE /api/v1/messages/:id`, `GET /api/v1/messages/:id/download`.
+
+## Command line check
+
+Check rendered templates offline, for example before a push. Exit code 1 means issues at the `--fail-on` level
+(default `error`) were found:
+
+```bash
+docker run --rm -v "$PWD":/work -w /work deadletter deadletter check var/mail/*.html --client outlook-windows,gmail-web
+```
+
+Options: `--client <id,...>` limits the clients, `--fail-on error|warning|never`, `--json` prints the full reports.
+Client ids: `outlook-windows`, `outlook-new`, `outlook-com`, `gmail-web`, `gmail-android`, `gmail-ios`,
+`apple-mail-macos`, `apple-mail-ios`, `seznam`.
+
+## Live template preview
+
+`deadletter watch` imports rendered `.html` (and `.eml`) files into a running Deadletter and imports them again on
+every save, so the inbox shows client checks while you edit a template. The project is `templates` by default and the
+subject is the `<title>` or the file name:
+
+```bash
+docker run --rm -v "$PWD/var/mail":/work deadletter deadletter watch /work --url http://host.docker.internal:8025
+```
+
+Mark the first good version as the baseline and every save is compared with it.
+
+## PHP test helper
+
+`clients/php/src/DeadletterClient.php` (no dependencies; autoloadable through the root `composer.json`):
+
+```php
+$inbox = new Deadletter\DeadletterClient('http://deadletter:8025');
+$message = $inbox->waitFor(['to' => 'anna@example.test', 'subject' => 'Reset']);
+$resetUrl = $inbox->link($message['id'], 'reset');
+[$code] = $inbox->codes($message['id']);
+$inbox->assertCompatible($message['id'], minScore: 85, clients: ['outlook-windows', 'gmail-web'], noErrors: true);
+$inbox->clear('my-project');
+```
+
+## Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `DEADLETTER_AUTH` | | `user:password`: the web UI and API ask for these HTTP Basic credentials (see [Running on a server](#running-on-a-server)) |
+| `DEADLETTER_DATA_DIR` | `/app/data` | SQLite location; `:memory:` keeps nothing on disk |
+| `DEADLETTER_MAX_MESSAGES` | `1000` | Oldest messages beyond this are deleted (pinned ones stay) |
+| `DEADLETTER_MAX_AGE_DAYS` | `7` | Messages older than this are deleted (pinned ones stay) |
+| `DEADLETTER_MAX_MESSAGE_SIZE` | `52428800` | SMTP and import size limit in bytes |
+| `DEADLETTER_LOCAL_HOSTS` | | Extra comma-separated host patterns treated as local/development, e.g. `*.dev.example` |
+| `DEADLETTER_LISTEN_HOST` | `0.0.0.0` | Address both servers listen on inside the container |
+| `DEADLETTER_SMTP_LISTEN_PORT`, `DEADLETTER_HTTP_LISTEN_PORT` | `1025`, `8025` | Ports inside the container |
+| `DEADLETTER_PUBLISHED_SMTP_PORT` | the SMTP listen port | SMTP port shown in the UI when you publish it on another port |
+| `DEADLETTER_SMTP_PORT`, `DEADLETTER_HTTP_PORT` | `1025`, `8025` | Published ports in `compose.yaml` |
+| `DEADLETTER_URL` | `http://localhost:8025` | Deadletter address for `deadletter watch` (same as `--url`) |
+| `DEADLETTER_CANIEMAIL_FILE`, `DEADLETTER_UI_DIR` | bundled files | Other caniemail data or web UI build, rarely needed |
+
+Retention can also be changed in the UI settings; once saved there, it is stored in the database and wins over the
+variables. Local hosts added in the UI come on top of `DEADLETTER_LOCAL_HOSTS`. A numeric variable that is not a
+number stops Deadletter with an error instead of being ignored.
+
+`localhost`, `*.localhost`, `*.test`, `*.local`, `*.internal` and private IP ranges are always treated as local. Links
+to them are reported as unreachable for recipients, and images from them load in the preview.
+
+## Running on a server
+
+Deadletter is meant for development and test environments: it never delivers anything, but it shows everyone who can
+open it every message it received. On a shared or public server:
+
+- Set `DEADLETTER_AUTH=user:password`. The web UI and every API endpoint, the MailHog-compatible ones included, then
+  ask for these HTTP Basic credentials; only `/api/health` stays open for health checks. Put HTTPS in front of it
+  (any reverse proxy) so the password does not travel in clear text.
+- Tools take the credentials in the URL: `new DeadletterClient('https://user:password@mail.example.dev')` in PHP and
+  `deadletter watch … --url https://user:password@mail.example.dev`.
+- Keep the SMTP port reachable only by your applications (the Docker network or a firewall). Like MailHog, it accepts
+  mail from anyone without a password, so applications need no special settings; it stores it, never relays it.
+- Give it its own host name or port behind the proxy. Serving it under a sub-path (`/deadletter/`) is not supported.
+- Retention (`DEADLETTER_MAX_MESSAGES`, `DEADLETTER_MAX_AGE_DAYS`) and `DEADLETTER_MAX_MESSAGE_SIZE` cap the disk
+  space it uses; data lives in the `/app/data` volume, so it survives restarts and new images.
+
+```bash
+docker run -d --name deadletter --restart unless-stopped \
+    -e DEADLETTER_AUTH='team:a-long-password' \
+    -v deadletter-data:/app/data \
+    -p 127.0.0.1:8025:8025 -p 1025:1025 \
+    deadletter
+```
+
+## Development
+
+Everything runs in Docker:
+
+```bash
+docker compose run --rm dev                    # lint, typecheck, unit tests, build
+docker compose --profile test run --rm e2e     # end-to-end tests against an isolated container without internet
+docker compose --profile test run --rm e2e-php # the PHP test helper against the same container
+docker compose --profile test down
+```
+
+The end-to-end tests run Deadletter on an internal Docker network without a default route, so they also prove that
+it works fully offline. ESLint forbids outbound network clients in `src/`.
+
+To refresh the bundled caniemail data (the only command that downloads anything):
+
+```bash
+docker compose run --rm dev npm run caniemail:update
+```
+
+## License
+
+MIT. Client support data comes from [caniemail](https://github.com/hteumeuleu/caniemail) by Rémi Parmentier,
+MIT licensed, bundled in `resources/caniemail.json` (license in `resources/caniemail.LICENSE`).
