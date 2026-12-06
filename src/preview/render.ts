@@ -346,7 +346,7 @@ export const renderPreview = (html: string, options: PreviewOptions): string => 
         : new Set<string>()
     const fontOverride = word && msoBlocks(html).some((block) => block.includes('font-family'))
 
-    const applyWordEngine = (block: csstree.List<csstree.CssNode>, tag: string) => {
+    const applyWordEngine = (block: csstree.List<csstree.CssNode>, tag: string, aligned: boolean) => {
         const raw = (value: string): csstree.Raw => ({
             type: 'Raw',
             value,
@@ -377,6 +377,8 @@ export const renderPreview = (html: string, options: PreviewOptions): string => 
                 list.remove(item)
             } else if (margin && (NO_MARGIN.has(tag) || /(^|\s)-\d/.test(lower))) {
                 list.remove(item)
+            } else if (margin && /\bauto\b/.test(lower) && aligned) {
+                list.remove(item)
             } else if (margin && /\bauto\b/.test(lower)) {
                 node.value = raw(lower.replace(/\bauto\b/g, '0'))
             } else if (property === 'font-family' && ! fontOverride && webFonts.has(firstFamily(value))) {
@@ -385,7 +387,7 @@ export const renderPreview = (html: string, options: PreviewOptions): string => 
         })
     }
 
-    const transformInlineStyle = (css: string, tag: string): string => {
+    const transformInlineStyle = (css: string, tag: string, aligned: boolean): string => {
         const ast = csstree.parse(css, {
             context: 'declarationList',
             positions: true,
@@ -395,7 +397,7 @@ export const renderPreview = (html: string, options: PreviewOptions): string => 
             filterDeclarations(ast.children)
 
             if (word) {
-                applyWordEngine(ast.children, tag)
+                applyWordEngine(ast.children, tag, aligned)
             }
         }
 
@@ -497,7 +499,8 @@ export const renderPreview = (html: string, options: PreviewOptions): string => 
 
             if (style !== null) {
                 try {
-                    setAttribute(element, 'style', cssCidUrls(transformInlineStyle(style, tag)))
+                    setAttribute(element, 'style', cssCidUrls(transformInlineStyle(style, tag,
+                        attribute(element, 'align') !== null)))
                 } catch {
                     removeAttribute(element, 'style')
                 }

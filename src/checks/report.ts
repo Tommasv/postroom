@@ -119,7 +119,7 @@ export const compareWithBaseline = (baselineId: string, baseline: Report, curren
     }
 }
 
-export const REPORT_VERSION = 6
+export const REPORT_VERSION = 7
 
 export const GMAIL_CLIP_BYTES = 102 * 1024
 export const GMAIL_STYLE_LIMIT_BYTES = 16 * 1024
@@ -204,7 +204,13 @@ const groupBySlug = (occurrences: Occurrence[]): Map<string, Occurrence[]> => {
 const inside = (offset: number, ranges: Array<[number, number]>): boolean => ranges
     .some(([start, end]) => offset >= start && offset < end)
 
+const SIZE_ATTRIBUTES = new Set(['html-width', 'html-height'])
+
+const percentOnImage = (html: string, item: Occurrence): boolean => html.slice(item.offset, item.offset + item.length)
+    .includes('%') && /^<img\b/i.test(html.slice(html.lastIndexOf('<', item.offset), item.offset))
+
 const groupsForClient = (
+    html: string,
     client: ClientProfile,
     groups: Map<string, Occurrence[]>,
     outlook: OutlookScan | null,
@@ -217,7 +223,8 @@ const groupsForClient = (
 
     for (const [slug, occurrences] of groups) {
         const kept = occurrences.filter((item) => ! inside(item.offset, outlook.hidden)
-            && ! (REFINED_SLUGS.has(slug) && inside(item.offset, outlook.inlineStyles)))
+            && ! (REFINED_SLUGS.has(slug) && inside(item.offset, outlook.inlineStyles))
+            && ! (SIZE_ATTRIBUTES.has(slug) && ! percentOnImage(html, item)))
 
         if (kept.length > 0) {
             filtered.set(slug, kept)
@@ -615,7 +622,7 @@ export const buildReport = (message: ParsedMessage, rawSize: number, options: Re
     const groups = scan === null ? new Map<string, Occurrence[]>() : groupBySlug(scan.features)
     const profiles = clientsWithProfile(profile)
     const clients = profiles.map((client): ClientReport => {
-        const relevant = groupsForClient(client, groups, outlook)
+        const relevant = groupsForClient(html ?? '', client, groups, outlook)
         const issues = index === null ? [] : clientIssues(client, relevant, caniemail, index, outlook)
         const scoredSlugs = [...relevant.keys()].filter((slug) => ! HARMLESS.has(slug))
         const extra = client.mso && outlook !== null

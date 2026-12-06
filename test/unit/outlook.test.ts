@@ -118,6 +118,17 @@ describe('Outlook for Windows rules', () => {
         expect(slugs(fixed)).not.toContain('outlook-dpi')
     })
 
+    it('reports width and height attributes only as percentages on images', async () => {
+        const pixels = await outlookFor('<table width="600"><tr><td width="300" height="40">A</td></tr></table>'
+            + '<img src="https://example.test/a.png" alt="A" width="200" height="50">')
+        const percent = await outlookFor('<img src="https://example.test/a.png" alt="A" width="100%">'
+            + '<table width="100%"><tr><td>A</td></tr></table>')
+
+        expect(slugs(pixels)).not.toContain('html-width')
+        expect(slugs(pixels)).not.toContain('html-height')
+        expect(percent.issues.find((issue) => issue.slug === 'html-width')?.count).toBe(1)
+    })
+
     it('applies the rules only to Outlook for Windows and counts them in its score', async () => {
         const raw = htmlToMessage('<html><head></head><body><div style="padding:10px">A</div></body></html>')
         const report = buildReport(await parseMessage(raw), raw.length, {

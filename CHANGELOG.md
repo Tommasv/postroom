@@ -6,10 +6,12 @@
   `<!--[if mso]>` for width, centering and padding, cells for padded buttons, `mso-line-height-rule`, `mso-font-alt`,
   image width attributes, `align="center"` and `PixelsPerInch`), shows every change and the score before and after,
   and lets you copy or download the fixed HTML.
+- Outlook for Windows no longer reports `width` and `height` attributes in pixels (the standard way to size tables
+  and images for it), only percentages on images; the 120 DPI problem is reported by the PixelsPerInch rule.
 - Outlook rules accept a block that sits directly in an Outlook-only table with a width, `align="center"` or padding.
 - The Outlook for Windows preview applies the Word engine rules to inline styles (padding only in table cells, widths
-  and max-width only where Outlook honours them, CSS image sizes and `margin: auto` ignored, web fonts replaced,
-  `mso-hide: all` hidden), so a missing fallback shows up as a broken layout.
+  and max-width only where Outlook honours them, CSS image sizes and `margin: auto` ignored, `align` honoured, web
+  fonts replaced, `mso-hide: all` hidden), so a missing fallback shows up as a broken layout.
 - Czech text checks for Czech and Slovak emails: one-letter words and numbers with units that can end a line, and
   straight quotes.
 - `postroom check --format junit|codequality|github` for merge request reports and annotations, `--output` to write

@@ -37,6 +37,21 @@ describe('Template search', () => {
             },
         ], 'vscode://file{file}:{line}')
 
-        expect(matches.map((match) => match.url)).toEqual(['vscode://file/home/me/templates/emails/order.latte:4'])
+        expect(matches.map((match) => match.url)).toEqual([
+            'vscode://file/home/me/templates/emails/order.latte:4',
+            'vscode://file/home/me/templates/emails/layout.latte:5',
+            'vscode://file/home/me/templates/emails/a-minified.html:1',
+        ])
+    })
+
+    it('finds CSS from a <style> block by the exact declaration', () => {
+        const html = '<style>@media only screen and (max-width: 620px) { .content { padding: 0 !important } }</style>'
+
+        expect(findInTemplates(html, html.indexOf('@media'), 41, [
+            {
+                path: folder,
+                hostPath: folder,
+            },
+        ], '{file}:{line}').map((match) => `${match.relative}:${match.line}`)).toEqual(['emails/layout.latte:3'])
     })
 })

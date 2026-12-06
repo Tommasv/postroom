@@ -156,6 +156,7 @@ describe('VML in the Outlook preview', () => {
             + '<p style="font-family: Brand; mso-font-alt: Georgia">C</p>'
             + '<img src="https://x.test/a.png" width="300" style="width:100%;max-width:600px;height:auto">'
             + '<table style="max-width:600px;margin:0 auto"><tr><td style="padding:8px">D</td></tr></table>'
+            + '<table align="center" style="margin:0 auto;color:red"><tr><td>E</td></tr></table>'
             + '<p style="mso-hide:all">Hidden</p></div></body></html>'
         const outlook = render(source, {
             client: findClient('outlook-windows'),
@@ -170,6 +171,7 @@ describe('VML in the Outlook preview', () => {
         expect(outlook).toContain('<p style="font-family:Georgia;mso-font-alt:Georgia">C</p>')
         expect(outlook).toContain('<img src="https://x.test/a.png" width="300" style="">')
         expect(outlook).toContain('<table style="max-width:600px;margin:0 0"><tbody><tr><td style="padding:8px">')
+        expect(outlook).toContain('<table align="center" style="color:red">')
         expect(outlook).not.toContain('Hidden')
         expect(gmail).toContain('padding:16px')
         expect(gmail).toContain('Hidden')

@@ -166,13 +166,14 @@ const main = async (args: string[]): Promise<number> => {
     const all = results.flatMap((result) => flatIssues(result, options.clients))
     const issues = baseline === null ? all : all.filter((issue) => ! baseline.get(issue.file)?.has(issue.key))
     const failLevels = FAIL_LEVELS[options.failOn]
+    const fresh = issues.filter((issue) => issue.severity !== 'info').length
     const text = [
         ...results.flatMap((result) => textReport(result, options.clients, baseline === null
             ? null
             : new Set(issues.filter((issue) => issue.file === result.file).map((issue) => issue.key)))),
         ...baseline === null ? [] : [
             '',
-            `${issues.filter((issue) => issue.severity !== 'info').length} new findings since the baseline.`,
+            `${fresh} new ${fresh === 1 ? 'finding' : 'findings'} since the baseline.`,
         ],
     ].join('\n')
     const formatted: Record<Format, () => string> = {

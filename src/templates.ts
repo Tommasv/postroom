@@ -20,6 +20,7 @@ const IGNORED = new Set(['node_modules', 'vendor', '.git', 'temp', 'tmp', 'cache
 const MAX_FILES = 5000
 const MAX_SIZE = 1024 * 1024
 const MAX_MATCHES = 5
+const NEARBY = 200
 
 export const DEFAULT_EDITOR_URL = 'phpstorm://open?file={file}&line={line}'
 
@@ -123,6 +124,13 @@ export const searchTokens = (html: string, offset: number, length: number): {
         }
     }
 
+    if (exact.length >= 4 && html.lastIndexOf('<style', offset) > html.lastIndexOf('</style', offset)) {
+        return {
+            focus: exact,
+            context: [],
+        }
+    }
+
     const before = html.slice(Math.max(0, offset - 40), offset).split('>').pop() ?? ''
     const after = html.slice(offset + length, offset + length + 40).split('<')[0] ?? ''
     const words = (text: string) => text.split(/\s+/).filter((word) => word.length > 0)
@@ -166,7 +174,12 @@ export const findInTemplates = (html: string, offset: number, length: number, fo
                 return
             }
 
-            const window = normalized.slice(Math.max(0, index - 3), index + 4).join('')
+            const at = line.indexOf(tokens.focus)
+            const own = split ? line + next : line.slice(Math.max(0, at - NEARBY), at + tokens.focus.length + NEARBY)
+            const window = [
+                ...normalized.slice(Math.max(0, index - 3), index),
+                ...normalized.slice(index + 1, index + 4),
+            ].map((other) => other.slice(0, 2 * NEARBY)).join('') + own
             const score = 10 + tokens.context.filter((token) => window.includes(token)).length
             const hostFile = join(folder.hostPath, relative(folder.path, file))
 
