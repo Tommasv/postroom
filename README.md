@@ -18,12 +18,13 @@ docker compose up
 - SMTP: `localhost:1025` (no TLS, any or no credentials)
 - Web UI and API: <http://localhost:8025>
 
-Or build the image once and run it anywhere:
+Or run the published image without cloning (amd64 and arm64):
 
 ```bash
-docker build --target runtime -t postroom .
-docker run -d --name postroom -v postroom-data:/app/data -p 1025:1025 -p 8025:8025 postroom
+docker run -d --name postroom -v postroom-data:/app/data -p 1025:1025 -p 8025:8025 ghcr.io/tommasv/postroom:0.1
 ```
+
+To build it yourself instead: `docker build --target runtime -t postroom .`
 
 Point your application's SMTP settings at `localhost:1025` (or `postroom:1025` from another container on the same
 Docker network) and send a message. To try it without an app:
@@ -146,7 +147,7 @@ Check rendered templates offline, for example before a push. Exit code 1 means i
 (default `error`) were found:
 
 ```bash
-docker run --rm -v "$PWD":/work -w /work postroom postroom check var/mail/*.html --client outlook-windows,gmail-web
+docker run --rm -v "$PWD":/work -w /work ghcr.io/tommasv/postroom:0.1 postroom check var/mail/*.html --client outlook-windows,gmail-web
 ```
 
 Options: `--client <id,...>` limits the clients, `--fail-on error|warning|never`, `--json` prints the full reports.
@@ -160,7 +161,7 @@ every save, so the inbox shows client checks while you edit a template. The proj
 subject is the `<title>` or the file name:
 
 ```bash
-docker run --rm -v "$PWD/var/mail":/work postroom postroom watch /work --url http://host.docker.internal:8025
+docker run --rm -v "$PWD/var/mail":/work ghcr.io/tommasv/postroom:0.1 postroom watch /work --url http://host.docker.internal:8025
 ```
 
 Mark the first good version as the baseline and every save is compared with it.
@@ -223,7 +224,7 @@ docker run -d --name postroom --restart unless-stopped \
     -e POSTROOM_AUTH='team:a-long-password' \
     -v postroom-data:/app/data \
     -p 127.0.0.1:8025:8025 -p 1025:1025 \
-    postroom
+    ghcr.io/tommasv/postroom:0.1
 ```
 
 ## Development
