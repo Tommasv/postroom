@@ -193,10 +193,36 @@ Check rendered templates offline, for example before a push. Exit code 1 means i
 docker run --rm -v "$PWD":/work -w /work ghcr.io/tommasv/postroom:0.2 postroom check var/mail/*.html --client outlook-windows,gmail-web
 ```
 
-Options: `--client <id,...>` limits the clients, `--fail-on error|warning|never`, `--json` prints the full reports,
-`--seznam-profile <file.json>` uses a Seznam Email profile exported from the web UI.
+Options: `--client <id,...>` limits the clients, `--fail-on error|warning|never`,
+`--format text|json|junit|codequality|github` (`--json` is short for `--format json`), `--output <file>` writes the
+formatted result to a file and prints the text summary, `--baseline <report.json>` reports and fails only on findings
+that are not in an earlier `--format json` result, `--seznam-profile <file.json>` uses a Seznam Email profile exported
+from the web UI.
 Client ids: `outlook-windows`, `outlook-new`, `outlook-com`, `gmail-web`, `gmail-android`, `gmail-ios`,
 `apple-mail-macos`, `apple-mail-ios`, `seznam`.
+
+### In CI
+
+`junit` and `codequality` show the findings in GitLab merge requests (test report and Code Quality widget), `github`
+prints annotations for GitHub Actions. With a baseline from the main branch, a merge request fails only on what it
+makes worse. A GitLab CI example, where an earlier job renders the templates into `var/mail`:
+
+```yaml
+email-check:
+  image: ghcr.io/tommasv/postroom:0.2
+  script:
+    - postroom check var/mail/*.html --format json --output postroom.json --fail-on never
+    - postroom check var/mail/*.html --format codequality --output gl-code-quality.json
+        $([ -f baseline/postroom.json ] && echo --baseline baseline/postroom.json)
+  artifacts:
+    when: always
+    paths: [postroom.json]
+    reports:
+      codequality: gl-code-quality.json
+```
+
+Store `postroom.json` from the main branch (for example with `needs: [{pipeline: …, artifacts: true}]` or a cache) as
+`baseline/postroom.json` to compare with it.
 
 ## Live template preview
 

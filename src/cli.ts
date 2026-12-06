@@ -1,32 +1,49 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { loadCaniemail } from './checks/caniemail.js'
-import { buildReport, type Report, type Severity } from './checks/report.js'
+import { buildReport, type Severity } from './checks/report.js'
 import { parseSeznamProfile, type SeznamProfile } from './checks/seznam.js'
+import { flatIssues, parseBaseline, toCodeQuality, toGithub, toJunit, type CheckResult } from './ci.js'
 import { loadConfig } from './config.js'
 import { htmlToMessage, looksLikeHtml } from './mail/import.js'
 import { parseMessage } from './mail/parse.js'
 import { parseWatchArguments, startWatch, WATCH_USAGE } from './watch.js'
 
+const FORMATS = ['text', 'json', 'junit', 'codequality', 'github'] as const
+
+type Format = typeof FORMATS[number]
+
 type Options = {
     files: string[]
     clients: string[] | null
     failOn: Severity | 'never'
-    json: boolean
+    format: Format
+    output: string | null
+    baseline: Map<string, Set<string>> | null
     seznamProfile: SeznamProfile | null
 }
 
 const USAGE = `Usage: postroom check <file.html|file.eml>... [--client <id,...>]
-       [--fail-on error|warning|never] [--json] [--seznam-profile <profile.json>]
+       [--fail-on error|warning|never] [--format text|json|junit|codequality|github] [--output <file>]
+       [--baseline <report.json>] [--seznam-profile <profile.json>]
 
 Checks email HTML offline against mail client support data. Exits with 1 when issues at the --fail-on level
-(default: error) are found. --seznam-profile uses a Seznam Email profile exported from the web UI.`
+(default: error) are found.
+
+  --format       junit and codequality are for GitLab merge request reports, github prints annotations;
+                 --json is short for --format json
+  --output       writes the formatted result to a file and prints the text summary
+  --baseline     a --format json result of an earlier run (e.g. on the main branch); only findings that are
+                 not in it are reported and can fail the check
+  --seznam-profile  uses a Seznam Email profile exported from the web UI`
 
 const parseArguments = (args: string[]): Options => {
     const options: Options = {
         files: [],
         clients: null,
         failOn: 'error',
-        json: false,
+        format: 'text',
+        output: null,
+        baseline: null,
         seznamProfile: null,
     }
 
@@ -34,7 +51,20 @@ const parseArguments = (args: string[]): Options => {
         const argument = args[index]
 
         if (argument === '--json') {
-            options.json = true
+            options.format = 'json'
+        } else if (argument === '--format') {
+            const format = FORMATS.find((candidate) => candidate === args[index + 1])
+
+            if (format === undefined) {
+                throw new Error(`--format must be one of ${FORMATS.join(', ')}`)
+            }
+
+            options.format = format
+            index++
+        } else if (argument === '--output') {
+            options.output = args[++index] ?? null
+        } else if (argument === '--baseline') {
+            options.baseline = parseBaseline(JSON.parse(readFileSync(args[++index] ?? '', 'utf8')))
         } else if (argument === '--client') {
             options.clients = (args[++index] ?? '').split(',').map((client) => client.trim()).filter(Boolean)
         } else if (argument === '--seznam-profile') {
@@ -61,40 +91,36 @@ const SYMBOL: Record<Severity, string> = {
     info: 'i',
 }
 
-const printReport = (file: string, report: Report, clients: string[] | null) => {
-    console.log(`\n${file}  score ${report.score ?? '–'}%`)
+const FAIL_LEVELS: Record<Options['failOn'], Severity[]> = {
+    error: ['error'],
+    warning: ['error', 'warning'],
+    info: ['error', 'warning', 'info'],
+    never: [],
+}
+
+const lineList = (lines: number[]): string => lines.length === 0 ? '' : ` (line ${lines.slice(0, 8).join(', ')})`
+
+const textReport = (result: CheckResult, clients: string[] | null, newKeys: Set<string> | null): string[] => {
+    const report = result.report
+    const output = [`\n${result.file}  score ${report.score ?? '–'}%`]
+    const mark = (key: string) => newKeys !== null && newKeys.has(key) ? '  [new]' : ''
 
     for (const client of report.clients.filter((candidate) => clients === null || clients.includes(candidate.id))) {
-        const issues = client.issues.filter((issue) => issue.severity !== 'info')
-
-        console.log(`  ${client.name.padEnd(32)} ${client.score === null ? ' no data' : `${client.score}%`.padStart(4)}`
+        output.push(`  ${client.name.padEnd(32)} ${client.score === null ? ' no data' : `${client.score}%`.padStart(4)}`
             + `  ${client.errors} not supported, ${client.warnings} partial`)
 
-        for (const issue of issues) {
-            const lines = issue.locations.map((location) => location.line).slice(0, 8).join(', ')
-
-            console.log(`    ${SYMBOL[issue.severity]} ${issue.title} (line ${lines})`)
+        for (const issue of client.issues.filter((candidate) => candidate.severity !== 'info')) {
+            output.push(`    ${SYMBOL[issue.severity]} ${issue.title}`
+                + `${lineList(issue.locations.map((location) => location.line))}${mark(`${client.id}:${issue.slug}`)}`)
         }
     }
 
     for (const issue of report.general.filter((candidate) => candidate.severity !== 'info')) {
-        const lines = issue.locations.map((location) => location.line).slice(0, 8).join(', ')
-
-        console.log(`  ${SYMBOL[issue.severity]} ${issue.title}${lines === '' ? '' : ` (line ${lines})`}`)
-    }
-}
-
-const failed = (report: Report, clients: string[] | null, failOn: Options['failOn']): boolean => {
-    if (failOn === 'never') {
-        return false
+        output.push(`  ${SYMBOL[issue.severity]} ${issue.title}`
+            + `${lineList(issue.locations.map((location) => location.line))}${mark(`general:${issue.id}`)}`)
     }
 
-    const levels: Severity[] = failOn === 'error' ? ['error'] : ['error', 'warning']
-    const clientIssues = report.clients
-        .filter((client) => clients === null || clients.includes(client.id))
-        .flatMap((client) => client.issues)
-
-    return [...clientIssues, ...report.general].some((issue) => levels.includes(issue.severity))
+    return output
 }
 
 const main = async (args: string[]): Promise<number> => {
@@ -119,10 +145,7 @@ const main = async (args: string[]): Promise<number> => {
     const options = parseArguments(args.slice(1))
     const config = loadConfig()
     const caniemail = loadCaniemail(config.caniemailPath)
-    const results: Array<{
-        file: string
-        report: Report
-    }> = []
+    const results: CheckResult[] = []
 
     for (const file of options.files) {
         const content = readFileSync(file)
@@ -139,13 +162,35 @@ const main = async (args: string[]): Promise<number> => {
         })
     }
 
-    if (options.json) {
-        console.log(JSON.stringify(results, null, 2))
-    } else {
-        results.forEach((result) => printReport(result.file, result.report, options.clients))
+    const baseline = options.baseline
+    const all = results.flatMap((result) => flatIssues(result, options.clients))
+    const issues = baseline === null ? all : all.filter((issue) => ! baseline.get(issue.file)?.has(issue.key))
+    const failLevels = FAIL_LEVELS[options.failOn]
+    const text = [
+        ...results.flatMap((result) => textReport(result, options.clients, baseline === null
+            ? null
+            : new Set(issues.filter((issue) => issue.file === result.file).map((issue) => issue.key)))),
+        ...baseline === null ? [] : [
+            '',
+            `${issues.filter((issue) => issue.severity !== 'info').length} new findings since the baseline.`,
+        ],
+    ].join('\n')
+    const formatted: Record<Format, () => string> = {
+        text: () => text,
+        json: () => JSON.stringify(results, null, 2),
+        junit: () => toJunit(results, issues, failLevels, options.clients),
+        codequality: () => toCodeQuality(issues),
+        github: () => toGithub(issues),
     }
 
-    return results.some((result) => failed(result.report, options.clients, options.failOn)) ? 1 : 0
+    if (options.output === null) {
+        console.log(formatted[options.format]())
+    } else {
+        writeFileSync(options.output, formatted[options.format]())
+        console.log(text)
+    }
+
+    return issues.some((issue) => failLevels.includes(issue.severity)) ? 1 : 0
 }
 
 main(process.argv.slice(2)).then((code) => process.exit(code), (error: Error) => {

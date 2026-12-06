@@ -7,6 +7,13 @@
   image width attributes, `align="center"` and `PixelsPerInch`), shows every change and the score before and after,
   and lets you copy or download the fixed HTML.
 - Outlook rules accept a block that sits directly in an Outlook-only table with a width, `align="center"` or padding.
+- The Outlook for Windows preview applies the Word engine rules to inline styles (padding only in table cells, widths
+  and max-width only where Outlook honours them, CSS image sizes and `margin: auto` ignored, web fonts replaced,
+  `mso-hide: all` hidden), so a missing fallback shows up as a broken layout.
+- Czech text checks for Czech and Slovak emails: one-letter words and numbers with units that can end a line, and
+  straight quotes.
+- `postroom check --format junit|codequality|github` for merge request reports and annotations, `--output` to write
+  the result to a file and `--baseline` to report and fail only on findings that are new against an earlier run.
 
 ## 0.2.0
 
