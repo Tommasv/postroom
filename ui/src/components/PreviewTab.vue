@@ -173,8 +173,10 @@ const label = (id: string, name: string) => {
                 Every client side by side. Each is an approximation: unsupported CSS is removed per client.
             </span>
             <span v-else-if="selected?.id === 'outlook-windows'">
-                Outlook for Windows renders with the Word engine. This preview removes what Word ignores and applies
-                <code>&lt;!--[if mso]&gt;</code> blocks, but spacing and tables can still differ. Treat it as a sketch.
+                Outlook for Windows renders with the Word engine. This preview applies
+                <code>&lt;!--[if mso]&gt;</code> blocks and the Word rules: padding only in table cells, max-width only
+                on tables, no CSS sizes on images, no <code>margin: auto</code>, web fonts replaced. Spacing and tables
+                can still differ. Treat it as a sketch.
             </span>
             <span v-else-if="selected">
                 Approximation of {{ label(selected.id, selected.name) }}: unsupported CSS is

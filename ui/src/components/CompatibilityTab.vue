@@ -11,6 +11,7 @@ import {
     Image,
     Inbox,
     Info as InfoIcon,
+    Languages,
     Layers,
     Lightbulb,
     Link,
@@ -117,6 +118,10 @@ const CATEGORIES: Array<{
         label: 'Deliverability',
     },
     {
+        id: 'czech',
+        label: 'Czech text',
+    },
+    {
         id: 'structure',
         label: 'Structure',
     },
@@ -138,7 +143,7 @@ const general = computed(() => CATEGORIES
         ...category,
         issues: props.report.general.filter((issue) => issue.category === category.id),
     }))
-    .filter((category) => category.id !== 'calendar' || category.issues.length > 0))
+    .filter((category) => ! ['calendar', 'czech'].includes(category.id) || category.issues.length > 0))
 
 const meters = computed(() => [
     {
@@ -439,6 +444,7 @@ const meterTone = (value: number, limit: number) => {
                         <Paperclip v-else-if="category.id === 'attachments'" class="icon-sm" />
                         <Accessibility v-else-if="category.id === 'accessibility'" class="icon-sm" />
                         <MailCheck v-else-if="category.id === 'deliverability'" class="icon-sm" />
+                        <Languages v-else-if="category.id === 'czech'" class="icon-sm" />
                         <Layers v-else class="icon-sm" />
                         {{ category.label }}
                     </h4>

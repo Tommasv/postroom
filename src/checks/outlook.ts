@@ -173,7 +173,7 @@ const RULES = {
 
 export const CELLS = new Set(['td', 'th'])
 export const NO_SIZE = new Set(['body', 'div', 'p', 'span'])
-const NO_MARGIN = new Set(['body', 'span'])
+export const NO_MARGIN = new Set(['body', 'span'])
 const MSO_BLOCK = /<!--\[if\s+[^\]]*mso[^\]]*\]>([\s\S]*?)<!\[endif\]-->/gi
 const NOT_MSO_START = /<!--\[if\s+!\s*mso[^\]]*\]>\s*<!-->/gi
 const NOT_MSO_END = /<!--\s*<!\[endif\]\s*-->/i

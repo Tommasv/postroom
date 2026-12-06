@@ -18,7 +18,9 @@ export const CLIENTS: ClientProfile[] = [
         name: 'Outlook for Windows (classic)',
         family: 'outlook',
         platform: 'windows',
-        dataNote: 'Rendered by the Word engine. Previews are a rough sketch, not a faithful rendering.',
+        dataNote: 'Rendered by the Word engine. The preview applies the Word rules Postroom knows (padding only in '
+            + 'table cells, max-width only on tables, no CSS sizes on images, margin: auto ignored, web fonts '
+            + 'replaced) but is still a sketch, not a faithful rendering.',
         hasData: true,
         darkMode: 'full',
         mso: true,

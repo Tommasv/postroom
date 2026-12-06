@@ -105,7 +105,7 @@ export type FeatureRow = {
 export type GeneralIssue = {
     id: string
     category: 'inbox' | 'calendar' | 'links' | 'images' | 'text' | 'attachments' | 'size' | 'accessibility'
-        | 'deliverability' | 'structure'
+        | 'deliverability' | 'czech' | 'structure'
     severity: Severity
     title: string
     detail: string

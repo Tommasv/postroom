@@ -3,6 +3,7 @@ import type { Caniemail, SupportLevel } from './caniemail.js'
 import type { ClientProfile } from './clients.js'
 import { accessibilityFindings, deliverabilityFindings } from './accessibility.js'
 import { attachmentFindings, calendarFindings, textFindings } from './content.js'
+import { czechFindings } from './czech.js'
 import { fixFor } from './fixes.js'
 import { imageFindings, inboxFindings, inboxPreview, subjectFindings, type InboxPreview } from './inbox.js'
 import { isLocalHost } from './hosts.js'
@@ -58,7 +59,7 @@ export type FeatureRow = {
 }
 
 export type GeneralCategory = 'inbox' | 'calendar' | 'links' | 'images' | 'text' | 'attachments' | 'size'
-    | 'accessibility' | 'deliverability' | 'structure'
+    | 'accessibility' | 'deliverability' | 'czech' | 'structure'
 
 export type GeneralIssue = {
     id: string
@@ -118,7 +119,7 @@ export const compareWithBaseline = (baselineId: string, baseline: Report, curren
     }
 }
 
-export const REPORT_VERSION = 5
+export const REPORT_VERSION = 6
 
 export const GMAIL_CLIP_BYTES = 102 * 1024
 export const GMAIL_STYLE_LIMIT_BYTES = 16 * 1024
@@ -415,7 +416,7 @@ const generalIssues = (
             'Screen readers cannot pick the right language.', 'Add lang="…" (and dir) to the <html> element.')
     }
 
-    for (const finding of accessibilityFindings(message.html)) {
+    for (const finding of [...accessibilityFindings(message.html), ...czechFindings(message.html, scan.lang)]) {
         push(finding.id, finding.severity, finding.title, finding.detail, finding.fix, finding.refs)
     }
 
@@ -548,6 +549,10 @@ const categoryOf = (id: string): GeneralCategory => {
 
     if (id.startsWith('deliv-')) {
         return 'deliverability'
+    }
+
+    if (id.startsWith('cs-')) {
+        return 'czech'
     }
 
     return id.startsWith('gmail-') || id === 'message-size' ? 'size' : 'structure'

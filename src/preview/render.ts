@@ -2,6 +2,7 @@ import * as csstree from 'css-tree'
 import { parse, parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5'
 import type { Caniemail } from '../checks/caniemail.js'
 import type { ClientProfile } from '../checks/clients.js'
+import { CELLS, firstFamily, msoBlocks, NO_MARGIN, NO_SIZE, webFontNames } from '../checks/outlook.js'
 import { GMAIL_CLIP_BYTES, GMAIL_STYLE_LIMIT_BYTES } from '../checks/report.js'
 import {
     createPropertyResolver,
@@ -339,7 +340,52 @@ export const renderPreview = (html: string, options: PreviewOptions): string => 
         return csstree.generate(ast)
     }
 
-    const transformInlineStyle = (css: string): string => {
+    const word = client?.mso === true
+    const webFonts = word
+        ? webFontNames(html, [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((match) => match[1]))
+        : new Set<string>()
+    const fontOverride = word && msoBlocks(html).some((block) => block.includes('font-family'))
+
+    const applyWordEngine = (block: csstree.List<csstree.CssNode>, tag: string) => {
+        const raw = (value: string): csstree.Raw => ({
+            type: 'Raw',
+            value,
+        })
+        let fontAlt: string | null = null
+
+        block.forEach((node) => {
+            if (node.type === 'Declaration' && node.property.toLowerCase() === 'mso-font-alt') {
+                fontAlt = csstree.generate(node.value)
+            }
+        })
+
+        block.forEach((node, item, list) => {
+            if (node.type !== 'Declaration') {
+                return
+            }
+
+            const property = node.property.toLowerCase()
+            const value = csstree.generate(node.value).trim()
+            const lower = value.toLowerCase()
+            const margin = property === 'margin' || property.startsWith('margin-')
+
+            if ((property === 'padding' || property.startsWith('padding-')) && ! CELLS.has(tag)) {
+                list.remove(item)
+            } else if ((property === 'width' || property === 'height') && (NO_SIZE.has(tag) || tag === 'img')) {
+                list.remove(item)
+            } else if (property === 'max-width' && tag !== 'table') {
+                list.remove(item)
+            } else if (margin && (NO_MARGIN.has(tag) || /(^|\s)-\d/.test(lower))) {
+                list.remove(item)
+            } else if (margin && /\bauto\b/.test(lower)) {
+                node.value = raw(lower.replace(/\bauto\b/g, '0'))
+            } else if (property === 'font-family' && ! fontOverride && webFonts.has(firstFamily(value))) {
+                node.value = raw(fontAlt ?? '"Times New Roman", serif')
+            }
+        })
+    }
+
+    const transformInlineStyle = (css: string, tag: string): string => {
         const ast = csstree.parse(css, {
             context: 'declarationList',
             positions: true,
@@ -347,6 +393,10 @@ export const renderPreview = (html: string, options: PreviewOptions): string => 
 
         if (ast.type === 'DeclarationList') {
             filterDeclarations(ast.children)
+
+            if (word) {
+                applyWordEngine(ast.children, tag)
+            }
         }
 
         return csstree.generate(ast)
@@ -441,9 +491,13 @@ export const renderPreview = (html: string, options: PreviewOptions): string => 
 
             const style = attribute(element, 'style')
 
+            if (word && style !== null && /mso-hide\s*:\s*all/i.test(style)) {
+                continue
+            }
+
             if (style !== null) {
                 try {
-                    setAttribute(element, 'style', cssCidUrls(transformInlineStyle(style)))
+                    setAttribute(element, 'style', cssCidUrls(transformInlineStyle(style, tag)))
                 } catch {
                     removeAttribute(element, 'style')
                 }

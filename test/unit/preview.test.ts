@@ -40,7 +40,7 @@ describe('renderPreview', () => {
         expect(output).not.toContain('border-radius')
         expect(output).not.toContain('display:flex')
         expect(output).toContain('.cards{}')
-        expect(output).toContain('padding:16px')
+        expect(output).toContain('<div class="wrapper" style="">')
         expect(output).not.toContain('Modern clients only')
     })
 
@@ -147,6 +147,32 @@ describe('VML in the Outlook preview', () => {
         expect(output).toContain('padding:20px 10px 20px 10px')
         expect(output).toContain('<p>Inside</p>')
         expect(output).not.toContain('v:')
+    })
+
+    it('applies the Word engine rules to Outlook for Windows only', () => {
+        const source = '<html><head><style>@font-face { font-family: Brand; src: url(https://x.test/b.woff2) }'
+            + '</style></head><body><div style="max-width:600px;margin:0 auto;padding:16px;width:500px;color:red">'
+            + '<span style="margin-left:8px">A</span><p style="font-family: Brand, Arial">B</p>'
+            + '<p style="font-family: Brand; mso-font-alt: Georgia">C</p>'
+            + '<img src="https://x.test/a.png" width="300" style="width:100%;max-width:600px;height:auto">'
+            + '<table style="max-width:600px;margin:0 auto"><tr><td style="padding:8px">D</td></tr></table>'
+            + '<p style="mso-hide:all">Hidden</p></div></body></html>'
+        const outlook = render(source, {
+            client: findClient('outlook-windows'),
+        })
+        const gmail = render(source, {
+            client: findClient('gmail-web'),
+        })
+
+        expect(outlook).toContain('<div style="margin:0 0;color:red">')
+        expect(outlook).toContain('<span style="">A</span>')
+        expect(outlook).toContain('<p style="font-family:&quot;Times New Roman&quot;, serif">B</p>')
+        expect(outlook).toContain('<p style="font-family:Georgia;mso-font-alt:Georgia">C</p>')
+        expect(outlook).toContain('<img src="https://x.test/a.png" width="300" style="">')
+        expect(outlook).toContain('<table style="max-width:600px;margin:0 0"><tbody><tr><td style="padding:8px">')
+        expect(outlook).not.toContain('Hidden')
+        expect(gmail).toContain('padding:16px')
+        expect(gmail).toContain('Hidden')
     })
 
     it('leaves VML hidden for other clients', () => {

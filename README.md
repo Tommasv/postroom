@@ -75,7 +75,10 @@ docker compose run --rm dev npm run sample -- host.docker.internal:1025
   over to your template.
 - **Approximate previews** per client and width (320–1024 px), with dark mode, blocked images and Gmail clipping.
   The Outlook for Windows preview draws VML shapes (bulletproof buttons, `v:rect` backgrounds) from `<!--[if mso]>`
-  blocks, so you can see whether the Outlook fallback works.
+  blocks, so you can see whether the Outlook fallback works, and applies the Word engine rules to inline styles:
+  padding only in table cells, no width or height on `<div>`/`<p>`/`<span>`, max-width only on tables, CSS sizes of
+  images ignored, `margin: auto` ignored, web fonts without `mso-font-alt` shown in Times New Roman and
+  `mso-hide: all` hidden.
 - **Inbox list preview**: how the subject and preview text (preheader) look in webmail, phone and desktop lists, with
   checks for "View in browser" boilerplate, short or repeated preview text.
 - **General checks**: links and images pointing to local or development hosts, relative URLs, `http://`, missing
@@ -95,6 +98,9 @@ docker compose run --rm dev npm run sample -- host.docker.internal:1025
   `role="presentation"`, missing `lang`.
 - **Deliverability**: missing From or Subject, `List-Unsubscribe` and one-click unsubscribe (RFC 8058) required by
   Gmail and Yahoo for bulk senders, Message-ID and Date.
+- **Czech text** (for emails with `lang="cs"`/`"sk"` or Czech letters): one-letter words (k, s, v, z, o, u, a, i) and
+  numbers with units (100 Kč, 20 %) that can end a line without a non-breaking space, and straight quotes instead of
+  „…“.
 
 ### Clients
 
