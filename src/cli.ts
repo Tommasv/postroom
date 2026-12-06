@@ -13,7 +13,7 @@ type Options = {
     json: boolean
 }
 
-const USAGE = `Usage: deadletter check <file.html|file.eml>... [--client <id,...>]
+const USAGE = `Usage: postroom check <file.html|file.eml>... [--client <id,...>]
        [--fail-on error|warning|never] [--json]
 
 Checks email HTML offline against mail client support data. Exits with 1 when issues at the --fail-on level

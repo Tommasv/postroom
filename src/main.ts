@@ -1,17 +1,17 @@
-import { createDeadletter } from './app.js'
+import { createPostroom } from './app.js'
 import { loadConfig } from './config.js'
 
 const config = loadConfig()
-const deadletter = createDeadletter(config)
+const postroom = createPostroom(config)
 
-await deadletter.start()
+await postroom.start()
 
-console.log(`Deadletter: SMTP on ${config.hostname}:${config.smtpPort}, web UI and API on `
+console.log(`Postroom: SMTP on ${config.hostname}:${config.smtpPort}, web UI and API on `
     + `http://${config.hostname}:${config.httpPort}${config.auth === null ? '' : ' (password protected)'}. `
     + 'Messages are stored locally and never delivered.')
 
 const shutdown = async () => {
-    await deadletter.stop()
+    await postroom.stop()
     process.exit(0)
 }
 

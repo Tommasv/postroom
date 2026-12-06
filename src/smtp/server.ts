@@ -8,8 +8,8 @@ export type SmtpOptions = {
 }
 
 export const createSmtpServer = (options: SmtpOptions): SMTPServer => new SMTPServer({
-    name: options.hostname ?? 'deadletter',
-    banner: 'Deadletter test inbox - messages are stored locally and never delivered',
+    name: options.hostname ?? 'postroom',
+    banner: 'Postroom test inbox - messages are stored locally and never delivered',
     secure: false,
     disabledCommands: ['STARTTLS'],
     hideSTARTTLS: true,
@@ -28,7 +28,7 @@ export const createSmtpServer = (options: SmtpOptions): SMTPServer => new SMTPSe
         const fault = options.inbox.faultFor([address.address])
 
         if (fault?.mode === 'reject') {
-            callback(Object.assign(new Error('Mailbox unavailable (simulated by Deadletter)'), {
+            callback(Object.assign(new Error('Mailbox unavailable (simulated by Postroom)'), {
                 responseCode: 550,
             }))
 
@@ -36,7 +36,7 @@ export const createSmtpServer = (options: SmtpOptions): SMTPServer => new SMTPSe
         }
 
         if (fault?.mode === 'tempfail') {
-            callback(Object.assign(new Error('Try again later (simulated by Deadletter)'), {
+            callback(Object.assign(new Error('Try again later (simulated by Postroom)'), {
                 responseCode: 451,
             }))
 

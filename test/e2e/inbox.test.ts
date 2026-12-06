@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildMessage, sendSmtp } from '../support/smtp.js'
 
-const [smtpHost, smtpPort] = (process.env.DEADLETTER_SMTP ?? 'localhost:1025').split(':')
-const base = process.env.DEADLETTER_URL ?? 'http://localhost:8025'
+const [smtpHost, smtpPort] = (process.env.POSTROOM_SMTP ?? 'localhost:1025').split(':')
+const base = process.env.POSTROOM_URL ?? 'http://localhost:8025'
 const html = readFileSync(join(process.cwd(), 'test', 'fixtures', 'newsletter.html'), 'utf8')
 const recipient = `e2e-${Date.now()}@example.test`
 
@@ -16,7 +16,7 @@ const json = async <T>(path: string): Promise<T> => {
     return await response.json() as T
 }
 
-describe('Deadletter container', () => {
+describe('Postroom container', () => {
     it('runs on a network without a default route', () => {
         const routes = readFileSync('/proc/net/route', 'utf8').split('\n').slice(1)
             .map((line) => line.trim().split(/\s+/))
@@ -101,6 +101,6 @@ describe('Deadletter container', () => {
         const response = await fetch(`${base}/messages/anything`)
 
         expect(response.status).toBe(200)
-        expect(await response.text()).toContain('<title>Deadletter</title>')
+        expect(await response.text()).toContain('<title>Postroom</title>')
     })
 })

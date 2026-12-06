@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Deadletter;
+namespace Postroom;
 
 use RuntimeException;
 
-final class DeadletterClient
+final class PostroomClient
 {
     public function __construct(
-        private readonly string $baseUrl = 'http://dep--deadletter:8025',
+        private readonly string $baseUrl = 'http://localhost:8025',
         private readonly int $timeoutSeconds = 30,
     ) {
     }
@@ -143,7 +143,7 @@ final class DeadletterClient
         $body = @file_get_contents(rtrim($this->baseUrl, '/') . $path, false, $context);
 
         if ($body === false) {
-            throw new RuntimeException("Deadletter is not reachable at {$this->baseUrl}.");
+            throw new RuntimeException("Postroom is not reachable at {$this->baseUrl}.");
         }
 
         $statusLine = $http_response_header[0] ?? '';
@@ -154,7 +154,7 @@ final class DeadletterClient
     private function decode(int $status, string $body): array
     {
         if ($status >= 400) {
-            throw new RuntimeException("Deadletter returned HTTP {$status}: {$body}");
+            throw new RuntimeException("Postroom returned HTTP {$status}: {$body}");
         }
 
         return json_decode($body, true, flags: JSON_THROW_ON_ERROR);

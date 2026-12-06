@@ -90,7 +90,7 @@ export const createInbox = (options: InboxOptions) => {
     const ingest = async (raw: Buffer, envelope: Envelope): Promise<string> => {
         const parsed = await parseMessage(raw)
         const projectHeader = parsed.headers
-            .find(([name]) => name.toLowerCase() === 'x-deadletter-project')?.[1] ?? null
+            .find(([name]) => name.toLowerCase() === 'x-postroom-project')?.[1] ?? null
         const id = store.add({
             envelopeFrom: envelope.from,
             envelopeTo: envelope.to,

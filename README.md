@@ -1,12 +1,12 @@
-# Deadletter
+# Postroom
 
-A local SMTP inbox for development. Your app sends mail to Deadletter instead of real recipients; Deadletter
+A local SMTP inbox for development. Your app sends mail to Postroom instead of real recipients; Postroom
 stores it, shows it, and tells you how it will fare in Outlook, Gmail, Apple Mail and other clients.
 
 It is a drop-in replacement for MailHog: same ports, same relaxed SMTP behaviour and the MailHog v1/v2 HTTP API that
 existing tests use.
 
-**Nothing ever leaves your machine.** Deadletter has no relay, no forwarding, no webhooks, no version check and no
+**Nothing ever leaves your machine.** Postroom has no relay, no forwarding, no webhooks, no version check and no
 telemetry. Link and image checks run offline. The preview never loads remote images unless you ask for it.
 
 ## Quick start
@@ -21,11 +21,11 @@ docker compose up
 Or build the image once and run it anywhere:
 
 ```bash
-docker build --target runtime -t deadletter .
-docker run -d --name deadletter -v deadletter-data:/app/data -p 1025:1025 -p 8025:8025 deadletter
+docker build --target runtime -t postroom .
+docker run -d --name postroom -v postroom-data:/app/data -p 1025:1025 -p 8025:8025 postroom
 ```
 
-Point your application's SMTP settings at `localhost:1025` (or `deadletter:1025` from another container on the same
+Point your application's SMTP settings at `localhost:1025` (or `postroom:1025` from another container on the same
 Docker network) and send a message. To try it without an app:
 
 ```bash
@@ -40,11 +40,11 @@ docker compose run --rm dev npm run sample -- host.docker.internal:1025
 - **Bulk actions and filters**: select messages (click the avatar, Shift for a range) to mark read or unread, pin or
   delete them together; filter by project and by recipient. Shortcuts: `j`/`k` move, `x` select, `#` delete,
   `p` pin, `u` mark unread, `Esc` clear the selection, `/` search.
-- **Projects**: messages are grouped by the app that sent them: the `X-Deadletter-Project` header if present,
+- **Projects**: messages are grouped by the app that sent them: the `X-Postroom-Project` header if present,
   otherwise the SMTP HELO name (`shop.example.test` → `shop`), otherwise the sending container's name on a Docker
   network (looked up only through Docker's embedded DNS) or its IP address. Filter and clear the inbox per project.
 - **Check a template without sending it**: drop an `.eml` or `.html` file on the inbox (or `POST` it to
-  `/api/messages/import`), or run the `deadletter check` command line tool.
+  `/api/messages/import`), or run the `postroom check` command line tool.
 - **Baselines**: mark a message as the baseline for its subject (flag button or `PUT /api/messages/:id/baseline`).
   Every later version with the same subject from the same project is compared with it; a lower score, new risky
   features or more errors are flagged in the list and in the message.
@@ -94,11 +94,11 @@ docker compose run --rm dev npm run sample -- host.docker.internal:1025
 
 There are two different things here, and the UI keeps them apart.
 
-- **Support checks** are deterministic: Deadletter parses the HTML and CSS and looks every feature up in the
+- **Support checks** are deterministic: Postroom parses the HTML and CSS and looks every feature up in the
   [caniemail](https://www.caniemail.com) dataset (latest tested version per client). They are as good as that data,
   which is partly several years old. A finding means "this client is known not to support this", not "the email
   will break".
-- **Previews** are approximations. Deadletter removes what each client does not support, applies Outlook's
+- **Previews** are approximations. Postroom removes what each client does not support, applies Outlook's
   conditional comments, simulates dark mode and Gmail clipping, then renders the result in your browser. This is
   close for clients built on browser engines (Apple Mail, Gmail, Outlook.com, new Outlook). It is only a rough sketch
   for classic Outlook for Windows, which renders with the Word engine; nothing short of the real client shows that
@@ -146,7 +146,7 @@ Check rendered templates offline, for example before a push. Exit code 1 means i
 (default `error`) were found:
 
 ```bash
-docker run --rm -v "$PWD":/work -w /work deadletter deadletter check var/mail/*.html --client outlook-windows,gmail-web
+docker run --rm -v "$PWD":/work -w /work postroom postroom check var/mail/*.html --client outlook-windows,gmail-web
 ```
 
 Options: `--client <id,...>` limits the clients, `--fail-on error|warning|never`, `--json` prints the full reports.
@@ -155,22 +155,22 @@ Client ids: `outlook-windows`, `outlook-new`, `outlook-com`, `gmail-web`, `gmail
 
 ## Live template preview
 
-`deadletter watch` imports rendered `.html` (and `.eml`) files into a running Deadletter and imports them again on
+`postroom watch` imports rendered `.html` (and `.eml`) files into a running Postroom and imports them again on
 every save, so the inbox shows client checks while you edit a template. The project is `templates` by default and the
 subject is the `<title>` or the file name:
 
 ```bash
-docker run --rm -v "$PWD/var/mail":/work deadletter deadletter watch /work --url http://host.docker.internal:8025
+docker run --rm -v "$PWD/var/mail":/work postroom postroom watch /work --url http://host.docker.internal:8025
 ```
 
 Mark the first good version as the baseline and every save is compared with it.
 
 ## PHP test helper
 
-`clients/php/src/DeadletterClient.php` (no dependencies; autoloadable through the root `composer.json`):
+`clients/php/src/PostroomClient.php` (no dependencies; autoloadable through the root `composer.json`):
 
 ```php
-$inbox = new Deadletter\DeadletterClient('http://deadletter:8025');
+$inbox = new Postroom\PostroomClient('http://postroom:8025');
 $message = $inbox->waitFor(['to' => 'anna@example.test', 'subject' => 'Reset']);
 $resetUrl = $inbox->link($message['id'], 'reset');
 [$code] = $inbox->codes($message['id']);
@@ -182,48 +182,48 @@ $inbox->clear('my-project');
 
 | Variable | Default | Description |
 |---|---|---|
-| `DEADLETTER_AUTH` | | `user:password`: the web UI and API ask for these HTTP Basic credentials (see [Running on a server](#running-on-a-server)) |
-| `DEADLETTER_DATA_DIR` | `/app/data` | SQLite location; `:memory:` keeps nothing on disk |
-| `DEADLETTER_MAX_MESSAGES` | `1000` | Oldest messages beyond this are deleted (pinned ones stay) |
-| `DEADLETTER_MAX_AGE_DAYS` | `7` | Messages older than this are deleted (pinned ones stay) |
-| `DEADLETTER_MAX_MESSAGE_SIZE` | `52428800` | SMTP and import size limit in bytes |
-| `DEADLETTER_LOCAL_HOSTS` | | Extra comma-separated host patterns treated as local/development, e.g. `*.dev.example` |
-| `DEADLETTER_LISTEN_HOST` | `0.0.0.0` | Address both servers listen on inside the container |
-| `DEADLETTER_SMTP_LISTEN_PORT`, `DEADLETTER_HTTP_LISTEN_PORT` | `1025`, `8025` | Ports inside the container |
-| `DEADLETTER_PUBLISHED_SMTP_PORT` | the SMTP listen port | SMTP port shown in the UI when you publish it on another port |
-| `DEADLETTER_SMTP_PORT`, `DEADLETTER_HTTP_PORT` | `1025`, `8025` | Published ports in `compose.yaml` |
-| `DEADLETTER_URL` | `http://localhost:8025` | Deadletter address for `deadletter watch` (same as `--url`) |
-| `DEADLETTER_CANIEMAIL_FILE`, `DEADLETTER_UI_DIR` | bundled files | Other caniemail data or web UI build, rarely needed |
+| `POSTROOM_AUTH` | | `user:password`: the web UI and API ask for these HTTP Basic credentials (see [Running on a server](#running-on-a-server)) |
+| `POSTROOM_DATA_DIR` | `/app/data` | SQLite location; `:memory:` keeps nothing on disk |
+| `POSTROOM_MAX_MESSAGES` | `1000` | Oldest messages beyond this are deleted (pinned ones stay) |
+| `POSTROOM_MAX_AGE_DAYS` | `7` | Messages older than this are deleted (pinned ones stay) |
+| `POSTROOM_MAX_MESSAGE_SIZE` | `52428800` | SMTP and import size limit in bytes |
+| `POSTROOM_LOCAL_HOSTS` | | Extra comma-separated host patterns treated as local/development, e.g. `*.dev.example` |
+| `POSTROOM_LISTEN_HOST` | `0.0.0.0` | Address both servers listen on inside the container |
+| `POSTROOM_SMTP_LISTEN_PORT`, `POSTROOM_HTTP_LISTEN_PORT` | `1025`, `8025` | Ports inside the container |
+| `POSTROOM_PUBLISHED_SMTP_PORT` | the SMTP listen port | SMTP port shown in the UI when you publish it on another port |
+| `POSTROOM_SMTP_PORT`, `POSTROOM_HTTP_PORT` | `1025`, `8025` | Published ports in `compose.yaml` |
+| `POSTROOM_URL` | `http://localhost:8025` | Postroom address for `postroom watch` (same as `--url`) |
+| `POSTROOM_CANIEMAIL_FILE`, `POSTROOM_UI_DIR` | bundled files | Other caniemail data or web UI build, rarely needed |
 
 Retention can also be changed in the UI settings; once saved there, it is stored in the database and wins over the
-variables. Local hosts added in the UI come on top of `DEADLETTER_LOCAL_HOSTS`. A numeric variable that is not a
-number stops Deadletter with an error instead of being ignored.
+variables. Local hosts added in the UI come on top of `POSTROOM_LOCAL_HOSTS`. A numeric variable that is not a
+number stops Postroom with an error instead of being ignored.
 
 `localhost`, `*.localhost`, `*.test`, `*.local`, `*.internal` and private IP ranges are always treated as local. Links
 to them are reported as unreachable for recipients, and images from them load in the preview.
 
 ## Running on a server
 
-Deadletter is meant for development and test environments: it never delivers anything, but it shows everyone who can
+Postroom is meant for development and test environments: it never delivers anything, but it shows everyone who can
 open it every message it received. On a shared or public server:
 
-- Set `DEADLETTER_AUTH=user:password`. The web UI and every API endpoint, the MailHog-compatible ones included, then
+- Set `POSTROOM_AUTH=user:password`. The web UI and every API endpoint, the MailHog-compatible ones included, then
   ask for these HTTP Basic credentials; only `/api/health` stays open for health checks. Put HTTPS in front of it
   (any reverse proxy) so the password does not travel in clear text.
-- Tools take the credentials in the URL: `new DeadletterClient('https://user:password@mail.example.dev')` in PHP and
-  `deadletter watch … --url https://user:password@mail.example.dev`.
+- Tools take the credentials in the URL: `new PostroomClient('https://user:password@mail.example.dev')` in PHP and
+  `postroom watch … --url https://user:password@mail.example.dev`.
 - Keep the SMTP port reachable only by your applications (the Docker network or a firewall). Like MailHog, it accepts
   mail from anyone without a password, so applications need no special settings; it stores it, never relays it.
-- Give it its own host name or port behind the proxy. Serving it under a sub-path (`/deadletter/`) is not supported.
-- Retention (`DEADLETTER_MAX_MESSAGES`, `DEADLETTER_MAX_AGE_DAYS`) and `DEADLETTER_MAX_MESSAGE_SIZE` cap the disk
+- Give it its own host name or port behind the proxy. Serving it under a sub-path (`/postroom/`) is not supported.
+- Retention (`POSTROOM_MAX_MESSAGES`, `POSTROOM_MAX_AGE_DAYS`) and `POSTROOM_MAX_MESSAGE_SIZE` cap the disk
   space it uses; data lives in the `/app/data` volume, so it survives restarts and new images.
 
 ```bash
-docker run -d --name deadletter --restart unless-stopped \
-    -e DEADLETTER_AUTH='team:a-long-password' \
-    -v deadletter-data:/app/data \
+docker run -d --name postroom --restart unless-stopped \
+    -e POSTROOM_AUTH='team:a-long-password' \
+    -v postroom-data:/app/data \
     -p 127.0.0.1:8025:8025 -p 1025:1025 \
-    deadletter
+    postroom
 ```
 
 ## Development
@@ -237,7 +237,7 @@ docker compose --profile test run --rm e2e-php # the PHP test helper against the
 docker compose --profile test down
 ```
 
-The end-to-end tests run Deadletter on an internal Docker network without a default route, so they also prove that
+The end-to-end tests run Postroom on an internal Docker network without a default route, so they also prove that
 it works fully offline. ESLint forbids outbound network clients in `src/`.
 
 To refresh the bundled caniemail data (the only command that downloads anything):

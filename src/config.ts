@@ -46,7 +46,7 @@ export const parseCredentials = (value: string | undefined): Credentials | null 
     const separator = value.indexOf(':')
 
     if (separator < 1 || separator === value.length - 1) {
-        throw new Error('DEADLETTER_AUTH must look like user:password')
+        throw new Error('POSTROOM_AUTH must look like user:password')
     }
 
     return {
@@ -61,21 +61,21 @@ export const parseHostList = (value: string | undefined): string[] => (value ?? 
     .filter((host) => host !== '')
 
 export const loadConfig = (): Config => {
-    const dataDir = process.env.DEADLETTER_DATA_DIR ?? '/app/data'
+    const dataDir = process.env.POSTROOM_DATA_DIR ?? '/app/data'
 
     return {
-        hostname: process.env.DEADLETTER_LISTEN_HOST ?? '0.0.0.0',
-        smtpPort: numberFromEnv('DEADLETTER_SMTP_LISTEN_PORT', 1025),
-        publishedSmtpPort: numberFromEnv('DEADLETTER_PUBLISHED_SMTP_PORT',
-            numberFromEnv('DEADLETTER_SMTP_LISTEN_PORT', 1025)),
-        httpPort: numberFromEnv('DEADLETTER_HTTP_LISTEN_PORT', 8025),
-        databasePath: dataDir === ':memory:' ? ':memory:' : join(dataDir, 'deadletter.sqlite'),
-        caniemailPath: process.env.DEADLETTER_CANIEMAIL_FILE ?? join(process.cwd(), 'resources', 'caniemail.json'),
-        uiDir: process.env.DEADLETTER_UI_DIR ?? join(process.cwd(), 'dist', 'ui'),
-        maxMessages: numberFromEnv('DEADLETTER_MAX_MESSAGES', 1000),
-        maxAgeMs: numberFromEnv('DEADLETTER_MAX_AGE_DAYS', 7) * 24 * 60 * 60 * 1000,
-        maxMessageSize: numberFromEnv('DEADLETTER_MAX_MESSAGE_SIZE', 50 * 1024 * 1024),
-        localHosts: [...DEFAULT_LOCAL_HOSTS, ...parseHostList(process.env.DEADLETTER_LOCAL_HOSTS)],
-        auth: parseCredentials(process.env.DEADLETTER_AUTH),
+        hostname: process.env.POSTROOM_LISTEN_HOST ?? '0.0.0.0',
+        smtpPort: numberFromEnv('POSTROOM_SMTP_LISTEN_PORT', 1025),
+        publishedSmtpPort: numberFromEnv('POSTROOM_PUBLISHED_SMTP_PORT',
+            numberFromEnv('POSTROOM_SMTP_LISTEN_PORT', 1025)),
+        httpPort: numberFromEnv('POSTROOM_HTTP_LISTEN_PORT', 8025),
+        databasePath: dataDir === ':memory:' ? ':memory:' : join(dataDir, 'postroom.sqlite'),
+        caniemailPath: process.env.POSTROOM_CANIEMAIL_FILE ?? join(process.cwd(), 'resources', 'caniemail.json'),
+        uiDir: process.env.POSTROOM_UI_DIR ?? join(process.cwd(), 'dist', 'ui'),
+        maxMessages: numberFromEnv('POSTROOM_MAX_MESSAGES', 1000),
+        maxAgeMs: numberFromEnv('POSTROOM_MAX_AGE_DAYS', 7) * 24 * 60 * 60 * 1000,
+        maxMessageSize: numberFromEnv('POSTROOM_MAX_MESSAGE_SIZE', 50 * 1024 * 1024),
+        localHosts: [...DEFAULT_LOCAL_HOSTS, ...parseHostList(process.env.POSTROOM_LOCAL_HOSTS)],
+        auth: parseCredentials(process.env.POSTROOM_AUTH),
     }
 }

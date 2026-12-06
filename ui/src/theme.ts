@@ -2,7 +2,7 @@ import { ref, watch } from 'vue'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 
-const STORAGE_KEY = 'deadletter.theme'
+const STORAGE_KEY = 'postroom.theme'
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 const stored = window.localStorage.getItem(STORAGE_KEY)
 

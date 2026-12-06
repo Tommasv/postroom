@@ -45,7 +45,7 @@ const route = useRoute()
 const router = useRouter()
 const query = ref('')
 const filter = ref<Filter>('all')
-const project = ref(window.localStorage.getItem('deadletter.project') ?? '')
+const project = ref(window.localStorage.getItem('postroom.project') ?? '')
 const sources = ref<Source[]>([])
 const recipient = ref('')
 const recipients = ref<Recipient[]>([])
@@ -319,7 +319,7 @@ watch(project, () => {
     recipient.value = ''
 })
 
-watch(project, (value) => window.localStorage.setItem('deadletter.project', value))
+watch(project, (value) => window.localStorage.setItem('postroom.project', value))
 
 watch(selectedId, async (id) => {
     const message = messages.value.find((candidate) => candidate.id === id)

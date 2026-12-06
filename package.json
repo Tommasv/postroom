@@ -1,5 +1,5 @@
 {
-    "name": "deadletter",
+    "name": "postroom",
     "version": "0.1.0",
     "private": true,
     "type": "module",
@@ -7,13 +7,13 @@
     "description": "A local SMTP inbox for development that shows how each email will fare in Outlook, Gmail and Apple Mail.",
     "repository": {
         "type": "git",
-        "url": "https://github.com/Tommasv/deadletter.git"
+        "url": "https://github.com/Tommasv/postroom.git"
     },
     "engines": {
         "node": ">=24"
     },
     "bin": {
-        "deadletter": "dist/server/cli.js"
+        "postroom": "dist/server/cli.js"
     },
     "dependencies": {
         "@fastify/static": "^11.0.0",

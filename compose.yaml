@@ -1,22 +1,22 @@
-name: deadletter
+name: postroom
 
 services:
-    deadletter:
+    postroom:
         build:
             context: .
             target: runtime
-        image: deadletter:local
+        image: postroom:local
         environment:
-            DEADLETTER_LOCAL_HOSTS: ${DEADLETTER_LOCAL_HOSTS:-}
-            DEADLETTER_PUBLISHED_SMTP_PORT: ${DEADLETTER_SMTP_PORT:-1025}
-            DEADLETTER_MAX_MESSAGES: ${DEADLETTER_MAX_MESSAGES:-1000}
-            DEADLETTER_MAX_AGE_DAYS: ${DEADLETTER_MAX_AGE_DAYS:-7}
-            DEADLETTER_MAX_MESSAGE_SIZE: ${DEADLETTER_MAX_MESSAGE_SIZE:-52428800}
+            POSTROOM_LOCAL_HOSTS: ${POSTROOM_LOCAL_HOSTS:-}
+            POSTROOM_PUBLISHED_SMTP_PORT: ${POSTROOM_SMTP_PORT:-1025}
+            POSTROOM_MAX_MESSAGES: ${POSTROOM_MAX_MESSAGES:-1000}
+            POSTROOM_MAX_AGE_DAYS: ${POSTROOM_MAX_AGE_DAYS:-7}
+            POSTROOM_MAX_MESSAGE_SIZE: ${POSTROOM_MAX_MESSAGE_SIZE:-52428800}
         volumes:
-            - deadletter-data:/app/data
+            - postroom-data:/app/data
         ports:
-            - '127.0.0.1:${DEADLETTER_SMTP_PORT:-1025}:1025'
-            - '127.0.0.1:${DEADLETTER_HTTP_PORT:-8025}:8025'
+            - '127.0.0.1:${POSTROOM_SMTP_PORT:-1025}:1025'
+            - '127.0.0.1:${POSTROOM_HTTP_PORT:-8025}:8025'
         restart: unless-stopped
 
     dev:
@@ -30,17 +30,17 @@ services:
             - /app/node_modules
         command: ['npm', 'run', 'check']
         ports:
-            - '127.0.0.1:${DEADLETTER_UI_DEV_PORT:-5173}:5173'
+            - '127.0.0.1:${POSTROOM_UI_DEV_PORT:-5173}:5173'
 
     sut:
         profiles: [test]
         build:
             context: .
             target: runtime
-        image: deadletter:local
+        image: postroom:local
         environment:
-            DEADLETTER_DATA_DIR: ':memory:'
-            DEADLETTER_LOCAL_HOSTS: '*.example.test'
+            POSTROOM_DATA_DIR: ':memory:'
+            POSTROOM_LOCAL_HOSTS: '*.example.test'
         networks:
             - sandbox
 
@@ -51,8 +51,8 @@ services:
             target: dev
         working_dir: /app
         environment:
-            DEADLETTER_SMTP: sut:1025
-            DEADLETTER_URL: http://sut:8025
+            POSTROOM_SMTP: sut:1025
+            POSTROOM_URL: http://sut:8025
         command: ['npm', 'run', 'test:e2e']
         networks:
             - sandbox
@@ -65,8 +65,8 @@ services:
         image: php:8.4-cli
         working_dir: /app
         environment:
-            DEADLETTER_SMTP: sut:1025
-            DEADLETTER_URL: http://sut:8025
+            POSTROOM_SMTP: sut:1025
+            POSTROOM_URL: http://sut:8025
         volumes:
             - ./clients:/app/clients:ro
             - ./test/php:/app/test/php:ro
@@ -82,4 +82,4 @@ networks:
         internal: true
 
 volumes:
-    deadletter-data:
+    postroom-data:

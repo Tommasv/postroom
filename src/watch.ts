@@ -9,15 +9,15 @@ export type WatchOptions = {
 
 const EXTENSIONS = new Set(['.html', '.htm', '.eml'])
 
-export const WATCH_USAGE = `Usage: deadletter watch <directory|file>... [--url http://localhost:8025] [--project templates]
+export const WATCH_USAGE = `Usage: postroom watch <directory|file>... [--url http://localhost:8025] [--project templates]
 
-Imports every .html, .htm and .eml file into a running Deadletter and imports it again whenever it changes, so the
+Imports every .html, .htm and .eml file into a running Postroom and imports it again whenever it changes, so the
 inbox shows live client checks while you edit email templates. Nothing is sent by SMTP.`
 
 export const parseWatchArguments = (args: string[]): WatchOptions => {
     const options: WatchOptions = {
         paths: [],
-        url: process.env.DEADLETTER_URL ?? 'http://localhost:8025',
+        url: process.env.POSTROOM_URL ?? 'http://localhost:8025',
         project: 'templates',
     }
 

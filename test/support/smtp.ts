@@ -21,8 +21,8 @@ export type BuildOptions = {
 const wrap = (value: string): string => value.replace(/.{1,76}/g, '$&\r\n').trimEnd()
 
 export const buildMessage = (options: BuildOptions): string => {
-    const boundary = 'b1_deadletter_test'
-    const alternative = 'b2_deadletter_test'
+    const boundary = 'b1_postroom_test'
+    const alternative = 'b2_postroom_test'
     const to = options.to ?? ['recipient@example.test']
     const lines = [
         `From: ${options.fromName ?? 'Sender'} <${options.from ?? 'sender@example.test'}>`,

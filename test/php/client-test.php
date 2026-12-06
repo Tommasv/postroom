@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-require __DIR__ . '/../../clients/php/src/DeadletterClient.php';
+require __DIR__ . '/../../clients/php/src/PostroomClient.php';
 
-use Deadletter\DeadletterClient;
+use Postroom\PostroomClient;
 
 function check(bool $condition, string $message): void
 {
@@ -39,7 +39,7 @@ function sendMail(string $host, int $port, string $to, string $subject, string $
         'From: App <app@example.test>',
         "To: {$to}",
         "Subject: {$subject}",
-        'X-Deadletter-Project: php-suite',
+        'X-Postroom-Project: php-suite',
         'Content-Type: text/html; charset=utf-8',
         '',
         $html,
@@ -49,8 +49,8 @@ function sendMail(string $host, int $port, string $to, string $subject, string $
     fclose($socket);
 }
 
-[$smtpHost, $smtpPort] = explode(':', getenv('DEADLETTER_SMTP') ?: 'localhost:1025');
-$client = new DeadletterClient(getenv('DEADLETTER_URL') ?: 'http://localhost:8025');
+[$smtpHost, $smtpPort] = explode(':', getenv('POSTROOM_SMTP') ?: 'localhost:1025');
+$client = new PostroomClient(getenv('POSTROOM_URL') ?: 'http://localhost:8025');
 $recipient = 'php-' . bin2hex(random_bytes(4)) . '@example.test';
 
 sendMail($smtpHost, (int) $smtpPort, $recipient, 'Reset your password',

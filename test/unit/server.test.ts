@@ -1,11 +1,11 @@
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createDeadletter } from '../../src/app.js'
+import { createPostroom } from '../../src/app.js'
 import { parseCredentials } from '../../src/config.js'
 import { splitCredentials } from '../../src/watch.js'
 import { buildMessage, sendSmtp } from '../support/smtp.js'
 
-const deadletter = createDeadletter({
+const postroom = createPostroom({
     hostname: '127.0.0.1',
     smtpPort: 0,
     publishedSmtpPort: 1025,
@@ -37,18 +37,18 @@ const send = (to: string, subject: string, html = '<p>Hello</p>') => sendSmtp(sm
     }))
 
 beforeAll(async () => {
-    await deadletter.start()
+    await postroom.start()
 
-    const address = deadletter.smtp.server.address()
+    const address = postroom.smtp.server.address()
 
     smtpPort = typeof address === 'object' && address !== null ? address.port : 0
-    base = `http://127.0.0.1:${(deadletter.http.server.address() as {
+    base = `http://127.0.0.1:${(postroom.http.server.address() as {
         port: number
     }).port}`
 })
 
 afterAll(async () => {
-    await deadletter.stop()
+    await postroom.stop()
 })
 
 describe('SMTP and API', () => {
@@ -472,8 +472,8 @@ describe('Settings, recheck and export', () => {
 })
 
 describe('access protection for a server', () => {
-    it('asks for the password everywhere except the health check when DEADLETTER_AUTH is set', async () => {
-        const guarded = createDeadletter({
+    it('asks for the password everywhere except the health check when POSTROOM_AUTH is set', async () => {
+        const guarded = createPostroom({
             hostname: '127.0.0.1',
             smtpPort: 0,
             publishedSmtpPort: 1025,
@@ -504,7 +504,7 @@ describe('access protection for a server', () => {
             })
 
             expect(anonymous.status).toBe(401)
-            expect(anonymous.headers.get('www-authenticate')).toContain('Basic realm="Deadletter"')
+            expect(anonymous.headers.get('www-authenticate')).toContain('Basic realm="Postroom"')
             expect(wrong.status).toBe(401)
             expect((await fetch(`${url}/api/health`)).status).toBe(200)
             expect(login.base).toBe(url)
@@ -518,8 +518,8 @@ describe('access protection for a server', () => {
 
     it('refuses settings it cannot use instead of running with them', () => {
         expect(parseCredentials(undefined)).toBeNull()
-        expect(() => parseCredentials('team')).toThrow('DEADLETTER_AUTH must look like user:password')
-        expect(() => parseCredentials('team:')).toThrow('DEADLETTER_AUTH must look like user:password')
+        expect(() => parseCredentials('team')).toThrow('POSTROOM_AUTH must look like user:password')
+        expect(() => parseCredentials('team:')).toThrow('POSTROOM_AUTH must look like user:password')
         expect(splitCredentials('http://localhost:8025/').headers).toEqual({})
     })
 })

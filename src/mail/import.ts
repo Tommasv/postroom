@@ -10,11 +10,11 @@ export const htmlToMessage = (html: string, fallbackSubject = 'Imported HTML'): 
     const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1].replace(/\s+/g, ' ').trim() ?? ''
     const subject = title === '' ? fallbackSubject : title
     const lines = [
-        'From: Deadletter import <import@deadletter.local>',
-        'To: preview@deadletter.local',
+        'From: Postroom import <import@postroom.local>',
+        'To: preview@postroom.local',
         `Subject: =?UTF-8?B?${Buffer.from(subject).toString('base64')}?=`,
         `Date: ${new Date().toUTCString()}`,
-        `Message-ID: <${randomUUID()}@deadletter.local>`,
+        `Message-ID: <${randomUUID()}@postroom.local>`,
         'MIME-Version: 1.0',
         'Content-Type: text/html; charset=utf-8',
         'Content-Transfer-Encoding: base64',

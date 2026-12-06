@@ -1,6 +1,6 @@
 {
-    "name": "tommasv/deadletter",
-    "description": "PHP test helper for Deadletter, a local SMTP inbox for development.",
+    "name": "tommasv/postroom",
+    "description": "PHP test helper for Postroom, a local SMTP inbox for development.",
     "type": "library",
     "license": "MIT",
     "require": {
@@ -9,7 +9,7 @@
     },
     "autoload": {
         "psr-4": {
-            "Deadletter\\": "clients/php/src/"
+            "Postroom\\": "clients/php/src/"
         }
     }
 }

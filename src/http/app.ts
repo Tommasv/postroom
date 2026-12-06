@@ -113,7 +113,7 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
             }
 
             return reply.code(401)
-                .header('WWW-Authenticate', 'Basic realm="Deadletter", charset="UTF-8"')
+                .header('WWW-Authenticate', 'Basic realm="Postroom", charset="UTF-8"')
                 .send({
                     error: 'Authentication required',
                 })
@@ -125,7 +125,7 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
     }))
 
     app.get('/api/info', async () => ({
-        name: 'Deadletter',
+        name: 'Postroom',
         version: options.version,
         smtpPort: options.smtpPort,
         caniemailUpdatedAt: options.caniemail.updatedAt,
@@ -607,7 +607,7 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
         const name = (request.query.name ?? '').trim().slice(0, 200)
         const source = (request.query.source ?? '').trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 60)
         const id = await inbox.ingest(isHtml ? htmlToMessage(body.toString('utf8'), name || undefined) : body, {
-            from: 'import@deadletter.local',
+            from: 'import@postroom.local',
             to: [],
             helo: 'import',
             remoteAddress: '',

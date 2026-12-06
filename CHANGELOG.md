@@ -10,5 +10,5 @@ First public version.
 - Client checks for Outlook, Gmail, Apple Mail and Seznam from the bundled caniemail data, approximate previews,
   accessibility, deliverability, subject, plain text, attachment and calendar invite checks.
 - Baselines and version comparison, links and one-time codes for tests, SMTP fault simulation.
-- `deadletter check` and `deadletter watch` command line tools, a PHP test helper.
-- Optional password protection (`DEADLETTER_AUTH`) for running it on a shared server.
+- `postroom check` and `postroom watch` command line tools, a PHP test helper.
+- Optional password protection (`POSTROOM_AUTH`) for running it on a shared server.

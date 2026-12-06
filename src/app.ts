@@ -19,7 +19,7 @@ const packageVersion = (): string => {
     }
 }
 
-export const createDeadletter = (config: Config) => {
+export const createPostroom = (config: Config) => {
     const caniemail = loadCaniemail(config.caniemailPath)
     const store = createStore(config.databasePath)
     const settings = createSettings(store, {

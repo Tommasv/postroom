@@ -35,7 +35,7 @@ onMounted(async () => {
     <header class="topbar">
         <RouterLink to="/" class="brand">
             <span class="logo"><Mail class="icon" /></span>
-            <span class="brand-name">Deadletter</span>
+            <span class="brand-name">Postroom</span>
             <span class="brand-tag">local inbox</span>
         </RouterLink>
         <div class="topbar-right">

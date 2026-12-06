@@ -3,7 +3,7 @@ import type { Router } from 'vue-router'
 import { api, type MessageSummary } from './api'
 import { onInboxEvent } from './events'
 
-const STORAGE_KEY = 'deadletter.notifications'
+const STORAGE_KEY = 'postroom.notifications'
 
 export const notificationsEnabled = ref(window.localStorage.getItem(STORAGE_KEY) === 'on'
     && window.Notification !== undefined && window.Notification.permission === 'granted')

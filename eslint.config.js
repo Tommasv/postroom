@@ -117,15 +117,15 @@ export default tseslint.config(
                     'node-fetch',
                 ].map((name) => ({
                     name,
-                    message: 'Deadletter never talks to the outside world; outbound network clients are not allowed.',
+                    message: 'Postroom never talks to the outside world; outbound network clients are not allowed.',
                 })),
             }],
             'no-restricted-globals': ['error', {
                 name: 'fetch',
-                message: 'Deadletter never talks to the outside world.',
+                message: 'Postroom never talks to the outside world.',
             }, {
                 name: 'WebSocket',
-                message: 'Deadletter never talks to the outside world.',
+                message: 'Postroom never talks to the outside world.',
             }],
         },
     },
