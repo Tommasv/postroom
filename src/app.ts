@@ -26,6 +26,8 @@ export const createPostroom = (config: Config) => {
         maxMessages: config.maxMessages,
         maxAgeDays: config.maxAgeMs / (24 * 60 * 60 * 1000),
         extraLocalHosts: [],
+        templateFolders: config.templateFolders,
+        editorUrl: config.editorUrl,
     }, config.localHosts)
     const inbox = createInbox({
         store,

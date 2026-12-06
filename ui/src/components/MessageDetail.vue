@@ -362,8 +362,8 @@ onMounted(async () => {
                 :line-of="lineOf" @show-source="showSource"
             />
             <SourceView
-                v-else-if="tab === 'html'" :view="sourceView" :report="report" :formatted="formatted"
-                :target="sourceTarget" @update:formatted="setFormatted"
+                v-else-if="tab === 'html'" :message-id="message.id" :view="sourceView" :report="report"
+                :formatted="formatted" :target="sourceTarget" @update:formatted="setFormatted"
             />
             <div v-else-if="tab === 'text'" class="card text-card">
                 <pre v-if="message.text">{{ message.text }}</pre>

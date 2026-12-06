@@ -91,6 +91,10 @@ docker compose run --rm dev npm run sample -- host.docker.internal:1025
 - **Calendar invites**: `text/calendar` parts are shown as an event card (time, place, organizer, attendees) and checked
   for what Outlook and Gmail need to treat them as invitations: METHOD, UID, DTSTART, VTIMEZONE, ORGANIZER.
 - **Export**: download the checks as Markdown for an issue or a colleague (`GET /api/messages/:id/report.md`).
+- **From a finding to the template**: mount your template folders read-only, add them in Settings → Templates, and
+  "Find in template" on a highlighted finding in the HTML tab finds the template line it most likely comes from and
+  opens it in your editor (PhpStorm by default; `vscode://file{file}:{line}` for VS Code). Use
+  `container-path=host-path` when the folder is mounted elsewhere than on the host so the editor gets host paths.
 - **Settings in the UI**: retention and extra local hosts, plus re-checking all messages.
 - **Embedded images**: dimensions and weight read offline from `cid:` and `data:` images; stretched images,
   missing high-resolution versions, heavy or oversized files.
@@ -168,11 +172,12 @@ curl "http://localhost:8025/api/messages/wait?to=user@example.test&timeout=10000
 | `GET /api/sources` | Projects with message counts |
 | `GET /api/recipients?source=` | Recipients with message counts |
 | `POST /api/messages/bulk` | `{"ids": [...], "action": "delete\|read\|unread\|pin\|unpin"}` |
-| `GET /api/settings`, `PUT /api/settings` | Retention and extra local hosts, stored in the database |
+| `GET /api/settings`, `PUT /api/settings` | Retention, extra local hosts, template folders and editor link, stored in the database |
 | `POST /api/messages/recheck` | Run all checks again on every message |
 | `GET /api/messages/:id/report.md` | Checks as Markdown |
 | `POST /api/messages/:id/outlook-fix` | Outlook fixes with every change, the score before and after and what is left (`{"fixes": ["ghost-table", "dpi"]}` limits them; the body may be empty) |
 | `GET /api/messages/:id/outlook-fix.html?fixes=…` | Download the fixed HTML |
+| `GET /api/messages/:id/template?offset=&length=` | Template lines that most likely produced this part of the HTML, with editor links |
 | `GET /api/seznam` | Seznam Email tests and the stored profile |
 | `GET /api/seznam/test.eml`, `POST /api/seznam/test/import` | Download the Seznam Email test email, or add it to the inbox |
 | `PUT /api/seznam/profile`, `DELETE /api/seznam/profile` | Store (`{"testedAt": "2026-12-06", "results": {"css-at-media": "y"}}`, `y`/`a`/`n`) or delete the profile; rechecks all messages |
@@ -263,6 +268,8 @@ $inbox->clear('my-project');
 | `POSTROOM_SMTP_LISTEN_PORT`, `POSTROOM_HTTP_LISTEN_PORT` | `1025`, `8025` | Ports inside the container |
 | `POSTROOM_PUBLISHED_SMTP_PORT` | the SMTP listen port | SMTP port shown in the UI when you publish it on another port |
 | `POSTROOM_SMTP_PORT`, `POSTROOM_HTTP_PORT` | `1025`, `8025` | Published ports in `compose.yaml` |
+| `POSTROOM_TEMPLATE_FOLDERS` | | Comma-separated template folders for "Find in template", `path` or `container-path=host-path` |
+| `POSTROOM_EDITOR_URL` | `phpstorm://open?file={file}&line={line}` | Editor link for template matches |
 | `POSTROOM_URL` | `http://localhost:8025` | Postroom address for `postroom watch` (same as `--url`) |
 | `POSTROOM_CANIEMAIL_FILE`, `POSTROOM_UI_DIR` | bundled files | Other caniemail data or web UI build, rarely needed |
 

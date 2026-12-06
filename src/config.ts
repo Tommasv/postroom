@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { DEFAULT_EDITOR_URL } from './templates.js'
 
 export type Config = {
     hostname: string
@@ -12,6 +13,8 @@ export type Config = {
     maxAgeMs: number
     maxMessageSize: number
     localHosts: string[]
+    templateFolders: string[]
+    editorUrl: string
     auth: Credentials | null
 }
 
@@ -76,6 +79,9 @@ export const loadConfig = (): Config => {
         maxAgeMs: numberFromEnv('POSTROOM_MAX_AGE_DAYS', 7) * 24 * 60 * 60 * 1000,
         maxMessageSize: numberFromEnv('POSTROOM_MAX_MESSAGE_SIZE', 50 * 1024 * 1024),
         localHosts: [...DEFAULT_LOCAL_HOSTS, ...parseHostList(process.env.POSTROOM_LOCAL_HOSTS)],
+        templateFolders: (process.env.POSTROOM_TEMPLATE_FOLDERS ?? '').split(',').map((entry) => entry.trim())
+            .filter((entry) => entry !== ''),
+        editorUrl: process.env.POSTROOM_EDITOR_URL ?? DEFAULT_EDITOR_URL,
         auth: parseCredentials(process.env.POSTROOM_AUTH),
     }
 }

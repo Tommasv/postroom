@@ -12,6 +12,7 @@ import {
 } from '../checks/seznam.js'
 import { reportToMarkdown } from '../checks/markdown.js'
 import { fixOutlook, OUTLOOK_FIXES, type OutlookFixId } from '../checks/outlook-fix.js'
+import { findInTemplates, parseTemplateFolders } from '../templates.js'
 import type { Report } from '../checks/report.js'
 import type { Credentials } from '../config.js'
 import type { Faults, Inbox, InboxEvent } from '../inbox.js'
@@ -311,6 +312,31 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
             .send(result.html)
     })
 
+    app.get<IdParams & {
+        Querystring: {
+            offset?: string
+            length?: string
+        }
+    }>('/api/messages/:id/template', async (request, reply) => {
+        const raw = store.raw(request.params.id)
+
+        if (raw === null) {
+            return reply.code(404).send({
+                error: 'Message not found',
+            })
+        }
+
+        const html = (await parseMessage(raw)).html ?? ''
+        const folders = parseTemplateFolders(options.settings.values().templateFolders)
+        const offset = integer(request.query.offset, 0, html.length)
+
+        return {
+            configured: folders.length > 0,
+            matches: findInTemplates(html, offset, integer(request.query.length, 1, 10000), folders,
+                options.settings.values().editorUrl),
+        }
+    })
+
     app.get<IdParams>('/api/messages/:id/report.md', async (request, reply) => {
         const message = store.get(request.params.id)
 
@@ -516,6 +542,8 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
             maxMessages: body.maxMessages === undefined ? undefined : Number(body.maxMessages),
             maxAgeDays: body.maxAgeDays === undefined ? undefined : Number(body.maxAgeDays),
             extraLocalHosts: Array.isArray(body.extraLocalHosts) ? body.extraLocalHosts.map(String) : undefined,
+            templateFolders: Array.isArray(body.templateFolders) ? body.templateFolders.map(String) : undefined,
+            editorUrl: typeof body.editorUrl === 'string' ? body.editorUrl : undefined,
         })
 
         inbox.prune()

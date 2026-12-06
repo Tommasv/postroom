@@ -17,6 +17,8 @@ const postroom = createPostroom({
     maxAgeMs: 60_000,
     maxMessageSize: 64 * 1024,
     localHosts: ['localhost', '[::1]'],
+    templateFolders: [`${join(process.cwd(), 'test', 'fixtures', 'templates')}=/home/dev/project/templates`],
+    editorUrl: 'phpstorm://open?file={file}&line={line}',
     auth: null,
 })
 let smtpPort = 0
@@ -619,6 +621,49 @@ describe('Outlook fixes API', () => {
     })
 })
 
+describe('Template search API', () => {
+    it('finds the template line of a finding and links it to the editor', async () => {
+        const html = '<!DOCTYPE html><html><head></head><body><div class="content" style="padding: 10px; '
+            + 'max-width: 580px">Dobrý den, objednávka v Praze</div></body></html>'
+        const imported = await api<{
+            id: string
+        }>('/api/messages/import?name=Template', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'text/html',
+            },
+            body: html,
+        })
+        const offset = html.indexOf('max-width')
+        const found = await api<{
+            configured: boolean
+            matches: Array<{
+                file: string
+                relative: string
+                line: number
+                url: string
+            }>
+        }>(`/api/messages/${imported.id}/template?offset=${offset}&length=16`)
+
+        expect(found.configured).toBe(true)
+        expect(found.matches[0]).toEqual({
+            file: '/home/dev/project/templates/emails/order.latte',
+            relative: 'emails/order.latte',
+            line: 4,
+            text: 'style="padding: 10px; max-width: 580px">',
+            url: 'phpstorm://open?file=/home/dev/project/templates/emails/order.latte&line=4',
+        })
+
+        const text = await api<{
+            matches: Array<{
+                line: number
+            }>
+        }>(`/api/messages/${imported.id}/template?offset=${html.indexOf('v Praze') + 1}&length=1`)
+
+        expect(text.matches[0]?.line).toBe(6)
+    })
+})
+
 describe('access protection for a server', () => {
     it('asks for the password everywhere except the health check when POSTROOM_AUTH is set', async () => {
         const guarded = createPostroom({
@@ -633,6 +678,8 @@ describe('access protection for a server', () => {
             maxAgeMs: 60_000,
             maxMessageSize: 64 * 1024,
             localHosts: ['localhost'],
+            templateFolders: [],
+            editorUrl: 'phpstorm://open?file={file}&line={line}',
             auth: parseCredentials('team:s3cret:with-colon'),
         })
 

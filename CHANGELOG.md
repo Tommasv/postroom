@@ -14,6 +14,8 @@
   straight quotes.
 - `postroom check --format junit|codequality|github` for merge request reports and annotations, `--output` to write
   the result to a file and `--baseline` to report and fail only on findings that are new against an earlier run.
+- Find in template: a highlighted finding in the HTML tab finds the template line it most likely comes from in the
+  folders set in Settings or `POSTROOM_TEMPLATE_FOLDERS`, with a link that opens it in PhpStorm or another editor.
 
 ## 0.2.0
 

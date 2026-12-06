@@ -6,6 +6,8 @@ export type SettingsValues = {
     maxMessages: number
     maxAgeDays: number
     extraLocalHosts: string[]
+    templateFolders: string[]
+    editorUrl: string
 }
 
 export type Settings = {
@@ -58,6 +60,13 @@ export const createSettings = (store: Store, defaults: SettingsValues, baseLocal
                 extraLocalHosts: change.extraLocalHosts === undefined
                     ? current.extraLocalHosts
                     : parseHostList(change.extraLocalHosts.join(',')),
+                templateFolders: change.templateFolders === undefined
+                    ? current.templateFolders
+                    : change.templateFolders.map((entry) => entry.trim()).filter((entry) => entry.startsWith('/'))
+                        .slice(0, 20),
+                editorUrl: change.editorUrl === undefined
+                    ? current.editorUrl
+                    : change.editorUrl.trim().includes('{file}') ? change.editorUrl.trim() : defaults.editorUrl,
             }
             store.setSetting(STORAGE_KEY, JSON.stringify(current))
 

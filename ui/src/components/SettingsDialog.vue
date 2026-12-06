@@ -14,6 +14,8 @@ const settings = ref<SettingsResponse | null>(null)
 const maxMessages = ref(1000)
 const maxAgeDays = ref(7)
 const hosts = ref('')
+const templateFolders = ref('')
+const editorUrl = ref('')
 const saving = ref(false)
 const saved = ref(false)
 const rechecking = ref(false)
@@ -24,6 +26,8 @@ const apply = (response: SettingsResponse) => {
     maxMessages.value = response.values.maxMessages
     maxAgeDays.value = Math.round(response.values.maxAgeDays * 10) / 10
     hosts.value = response.values.extraLocalHosts.join('\n')
+    templateFolders.value = response.values.templateFolders.join('\n')
+    editorUrl.value = response.values.editorUrl
 }
 
 const save = async () => {
@@ -34,6 +38,9 @@ const save = async () => {
             maxMessages: maxMessages.value,
             maxAgeDays: maxAgeDays.value,
             extraLocalHosts: hosts.value.split(/[\s,]+/).filter((host) => host !== ''),
+            templateFolders: templateFolders.value.split('\n').map((entry) => entry.trim())
+                .filter((entry) => entry !== ''),
+            editorUrl: editorUrl.value,
         }))
         saved.value = true
         setTimeout(() => {
@@ -107,6 +114,29 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                     </p>
                     <textarea v-model="hosts" rows="4" placeholder="*.dev.example" spellcheck="false" />
                     <p class="faint small">Always included: {{ settings.builtInLocalHosts.join(', ') }}</p>
+                </section>
+                <section>
+                    <h3>Templates</h3>
+                    <p class="muted">
+                        Folders with your email templates, mounted read-only into Postroom. A finding in the HTML tab
+                        then shows the template line it comes from. One folder per line; add
+                        <code>=/path/on/your/computer</code> when the folder is mounted under another path.
+                    </p>
+                    <textarea
+                        v-model="templateFolders" rows="3" spellcheck="false"
+                        placeholder="/templates=/home/me/project/app/templates"
+                    />
+                    <label class="field wide">
+                        <span>Editor link</span>
+                        <input
+                            v-model="editorUrl" type="text" spellcheck="false"
+                            :placeholder="settings.defaults.editorUrl"
+                        >
+                    </label>
+                    <p class="faint small">
+                        <code>{file}</code> and <code>{line}</code> are replaced, e.g.
+                        <code>vscode://file{file}:{line}</code> for VS Code.
+                    </p>
                 </section>
                 <section>
                     <h3>Seznam Email</h3>
@@ -231,7 +261,24 @@ section p {
     background: var(--surface);
 }
 
+.field.wide {
+    margin-top: 10px;
+}
+
+.field.wide input {
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    outline: none;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12.5px;
+}
+
 .input-with-unit:focus-within,
+.field.wide input:focus,
 textarea:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);

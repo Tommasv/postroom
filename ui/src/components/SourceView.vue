@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronUp, ExternalLink, Lightbulb, ListTree, WrapText, X } from 'lucide-vue-next'
+import { ChevronDown, ChevronUp, ExternalLink, FileSearch, Lightbulb, ListTree, WrapText, X } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { clientMeta, type ClientReport, type Report, type Severity } from '../api'
+import { api, clientMeta, type ClientReport, type Report, type Severity, type TemplateSearch } from '../api'
 import type { SourceView } from '../format'
 
 const props = defineProps<{
+    messageId: string
     view: SourceView
     report: Report | null
     formatted: boolean
@@ -26,6 +27,8 @@ type Token = {
 type Mark = {
     start: number
     end: number
+    offset: number
+    length: number
     severity: Severity
     slug: string
 }
@@ -199,6 +202,8 @@ const marks = computed<Mark[]>(() => {
                 result.push({
                     start,
                     end,
+                    offset,
+                    length,
                     severity: issue.severity,
                     slug: issue.slug,
                 })
@@ -468,8 +473,55 @@ const openPopover = (segment: number, element: HTMLElement, pinned: boolean) => 
     })
 }
 
+const templateSearch = ref<{
+    segment: number
+    loading: boolean
+    result: TemplateSearch | null
+} | null>(null)
+
+const keepPopoverInView = () => nextTick(() => {
+    const panel = document.querySelector<HTMLElement>('.mark-popover')
+
+    if (panel !== null && popover.value !== null) {
+        popover.value.top = Math.max(12, Math.min(panel.getBoundingClientRect().top,
+            window.innerHeight - panel.offsetHeight - 12))
+    }
+})
+
+const findTemplate = async () => {
+    const segment = popover.value === null ? undefined : segments.value[popover.value.segment]
+    const mark = segment === undefined ? undefined : marks.value[segment.marks[0]]
+
+    if (popover.value === null || mark === undefined) {
+        return
+    }
+
+    const current = popover.value.segment
+
+    popover.value.pinned = true
+    templateSearch.value = {
+        segment: current,
+        loading: true,
+        result: null,
+    }
+    keepPopoverInView()
+
+    const result = await api<TemplateSearch>(`/api/messages/${props.messageId}/template?offset=${mark.offset}`
+        + `&length=${mark.length}`)
+
+    if (templateSearch.value?.segment === current) {
+        templateSearch.value = {
+            segment: current,
+            loading: false,
+            result,
+        }
+        keepPopoverInView()
+    }
+}
+
 const closePopover = () => {
     popover.value = null
+    templateSearch.value = null
 }
 
 const segmentElement = (event: MouseEvent): HTMLElement | null => event.target instanceof HTMLElement
@@ -740,6 +792,32 @@ onBeforeUnmount(() => {
                     <a v-if="item.url" :href="item.url" target="_blank" rel="noreferrer" class="pop-link">
                         caniemail <ExternalLink class="icon-sm" />
                     </a>
+                </section>
+                <section class="pop-template">
+                    <button
+                        v-if="templateSearch?.segment !== popover.segment" class="btn ghost small"
+                        @click="findTemplate"
+                    >
+                        <FileSearch class="icon-sm" />Find in template
+                    </button>
+                    <p v-else-if="templateSearch.loading" class="muted">Searching the templates…</p>
+                    <p v-else-if="! templateSearch.result?.configured" class="muted">
+                        Add your template folders in Settings to find the line in your template.
+                    </p>
+                    <p v-else-if="templateSearch.result.matches.length === 0" class="muted">
+                        No template line contains this code. It may come from a variable or a component.
+                    </p>
+                    <template v-else>
+                        <h5>In your templates</h5>
+                        <ul class="template-matches">
+                            <li v-for="match in templateSearch.result.matches" :key="`${match.file}:${match.line}`">
+                                <a :href="match.url" class="mono" :title="match.file">
+                                    {{ match.relative }}:{{ match.line }}
+                                </a>
+                                <span class="mono faint">{{ match.text }}</span>
+                            </li>
+                        </ul>
+                    </template>
                 </section>
             </div>
         </Teleport>
@@ -1064,6 +1142,52 @@ onBeforeUnmount(() => {
 .pop-fix .icon-sm {
     margin-top: 2px;
     color: var(--accent-text);
+}
+
+.pop-template {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+}
+
+.pop-template p {
+    margin: 0;
+    font-size: 12.5px;
+}
+
+.pop-template h5 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.pop-template .btn.small {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 12px;
+}
+
+.template-matches {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.template-matches li {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 12px;
+}
+
+.template-matches span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .pop-link {

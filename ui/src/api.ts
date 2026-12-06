@@ -461,6 +461,19 @@ export type SettingsValues = {
     maxMessages: number
     maxAgeDays: number
     extraLocalHosts: string[]
+    templateFolders: string[]
+    editorUrl: string
+}
+
+export type TemplateSearch = {
+    configured: boolean
+    matches: Array<{
+        file: string
+        relative: string
+        line: number
+        text: string
+        url: string
+    }>
 }
 
 export type SettingsResponse = {
