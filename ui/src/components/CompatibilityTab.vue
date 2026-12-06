@@ -36,10 +36,11 @@ import ScoreRing from './ScoreRing.vue'
 const props = defineProps<{
     report: Report
     messageId: string
+    lineOf: (offset: number) => number
 }>()
 
 const emit = defineEmits<{
-    'show-source': [line: number]
+    'show-source': [offset: number]
 }>()
 
 const view = ref<'clients' | 'matrix'>('clients')
@@ -301,8 +302,8 @@ const meterTone = (value: number, limit: number) => {
                             <span v-if="! expanded.has(key(issue))" class="hint">{{ hint(issue) }}</span>
                             <span class="issue-meta">
                                 <span class="muted">{{ issue.count }}×</span>
-                                <span class="line-chip mono" title="First occurrence">
-                                    line {{ issue.locations[0]?.line }}
+                                <span v-if="issue.locations[0]" class="line-chip mono" title="First occurrence">
+                                    line {{ lineOf(issue.locations[0].offset) }}
                                 </span>
                             </span>
                         </button>
@@ -317,9 +318,9 @@ const meterTone = (value: number, limit: number) => {
                             <div class="locations">
                                 <button
                                     v-for="(location, index) in issue.locations" :key="index" class="location"
-                                    @click="emit('show-source', location.line)"
+                                    @click="emit('show-source', location.offset)"
                                 >
-                                    <span class="mono line-no">{{ location.line }}</span>
+                                    <span class="mono line-no">{{ lineOf(location.offset) }}</span>
                                     <span class="mono snippet">{{ location.snippet }}</span>
                                 </button>
                                 <span v-if="issue.count > issue.locations.length" class="faint small">
@@ -327,7 +328,13 @@ const meterTone = (value: number, limit: number) => {
                                 </span>
                             </div>
                             <div class="issue-foot faint small">
-                                <span v-if="issue.testedVersion">Tested in version {{ issue.testedVersion }}</span>
+                                <span v-if="issue.testedVersion && selected?.id === 'seznam'">
+                                    Your own test from {{ issue.testedVersion }}
+                                </span>
+                                <span v-else-if="issue.testedVersion">Tested in version {{ issue.testedVersion }}</span>
+                                <span v-else-if="issue.slug.startsWith('outlook-')">
+                                    Postroom rule for the Word engine of Outlook for Windows
+                                </span>
                                 <a v-if="issue.url" :href="issue.url" target="_blank" rel="noreferrer noopener">
                                     caniemail <ExternalLink class="icon-sm" />
                                 </a>
@@ -360,8 +367,8 @@ const meterTone = (value: number, limit: number) => {
                         <tr v-for="feature in report.features" :key="feature.slug">
                             <td class="feature-col">
                                 <code class="feature">{{ feature.title }}</code>
-                                <button class="line-chip mono" @click="emit('show-source', feature.firstLine)">
-                                    line {{ feature.firstLine }}
+                                <button class="line-chip mono" @click="emit('show-source', feature.firstOffset)">
+                                    line {{ lineOf(feature.firstOffset) }}
                                 </button>
                             </td>
                             <td v-for="client in dataClients" :key="client.id" class="cell">
@@ -441,9 +448,9 @@ const meterTone = (value: number, limit: number) => {
                                 <button
                                     v-for="(location, index) in issue.locations.slice(0, 12)" :key="index"
                                     class="line-chip mono" :title="location.snippet"
-                                    @click="emit('show-source', location.line)"
+                                    @click="emit('show-source', location.offset)"
                                 >
-                                    line {{ location.line }}
+                                    line {{ lineOf(location.offset) }}
                                 </button>
                             </div>
                         </div>

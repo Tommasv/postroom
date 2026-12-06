@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { RotateCw, X } from 'lucide-vue-next'
+import { ChevronRight, RotateCw, X } from 'lucide-vue-next'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { api, sendJson, type SettingsResponse } from '../api'
+import { api, sendJson, type SeznamState, type SettingsResponse } from '../api'
 
 const emit = defineEmits<{
     close: []
+    seznam: []
 }>()
+
+const seznam = ref<SeznamState | null>(null)
 
 const settings = ref<SettingsResponse | null>(null)
 const maxMessages = ref(1000)
@@ -62,6 +65,7 @@ const onKey = (event: KeyboardEvent) => {
 onMounted(async () => {
     window.addEventListener('keydown', onKey)
     apply(await api<SettingsResponse>('/api/settings'))
+    seznam.value = await api<SeznamState>('/api/seznam')
 })
 
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
@@ -103,6 +107,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                     </p>
                     <textarea v-model="hosts" rows="4" placeholder="*.dev.example" spellcheck="false" />
                     <p class="faint small">Always included: {{ settings.builtInLocalHosts.join(', ') }}</p>
+                </section>
+                <section>
+                    <h3>Seznam Email</h3>
+                    <p class="muted">
+                        <template v-if="seznam?.profile">
+                            Checked against your own test from {{ seznam.profile.testedAt }}
+                            ({{ Object.keys(seznam.profile.results).length }} of {{ seznam.tests.length }} features).
+                        </template>
+                        <template v-else>
+                            No public support data exists. Test it once in your own mailbox to check emails against
+                            your results.
+                        </template>
+                    </p>
+                    <button class="btn" @click="emit('seznam')">
+                        {{ seznam?.profile ? 'Edit the Seznam Email profile' : 'Test Seznam Email' }}
+                        <ChevronRight class="icon" />
+                    </button>
                 </section>
                 <section>
                     <h3>Re-check messages</h3>

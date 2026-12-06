@@ -471,6 +471,89 @@ describe('Settings, recheck and export', () => {
     })
 })
 
+describe('Seznam Email profile API', () => {
+    it('serves the test email, stores a profile, rechecks and exports it', async () => {
+        const json = (body: unknown, method = 'PUT'): RequestInit => ({
+            method,
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(body),
+        })
+        const test = await fetch(`${base}/api/seznam/test.eml`)
+
+        expect(test.headers.get('content-type')).toContain('message/rfc822')
+        expect(await test.text()).toContain('Subject: Postroom: Seznam Email support test')
+
+        const imported = await api<{
+            id: string
+        }>('/api/seznam/test/import', {
+            method: 'POST',
+        })
+        const seznam = async () => (await api<{
+            clients: Array<{
+                id: string
+                hasData: boolean
+                score: number | null
+            }>
+        }>(`/api/messages/${imported.id}/report`)).clients.find((client) => client.id === 'seznam')
+
+        expect((await seznam())?.hasData).toBe(false)
+        expect((await fetch(`${base}/api/seznam/profile.json`)).status).toBe(404)
+        expect((await fetch(`${base}/api/messages/${imported.id}/preview?client=seznam`)).status).toBe(200)
+
+        const invalid = await fetch(`${base}/api/seznam/profile`, json({
+            testedAt: 'yesterday',
+            results: {},
+        }))
+
+        expect(invalid.status).toBe(400)
+        expect(await invalid.json()).toEqual({
+            error: 'testedAt must be a date (YYYY-MM-DD)',
+        })
+
+        const saved = await api<{
+            rechecked: number
+        }>('/api/seznam/profile', json({
+            testedAt: '2026-12-06',
+            results: {
+                'html-style': 'y',
+                'css-display-flex': 'n',
+            },
+        }))
+
+        expect(saved.rechecked).toBeGreaterThan(0)
+        expect((await seznam())?.hasData).toBe(true)
+        expect((await seznam())?.score).toBe(50)
+        expect((await api<{
+            clients: Array<{
+                id: string
+                hasData: boolean
+            }>
+        }>('/api/info')).clients.find((client) => client.id === 'seznam')?.hasData).toBe(true)
+
+        const exported = await fetch(`${base}/api/seznam/profile.json`)
+
+        expect(exported.headers.get('content-disposition')).toContain('seznam-profile-2026-12-06.json')
+        expect(await exported.json()).toEqual({
+            client: 'seznam',
+            testedAt: '2026-12-06',
+            results: {
+                'html-style': 'y',
+                'css-display-flex': 'n',
+            },
+        })
+
+        await api('/api/seznam/profile', {
+            method: 'DELETE',
+        })
+        expect((await seznam())?.hasData).toBe(false)
+        expect((await api<{
+            profile: unknown
+        }>('/api/seznam')).profile).toBeNull()
+    })
+})
+
 describe('access protection for a server', () => {
     it('asks for the password everywhere except the health check when POSTROOM_AUTH is set', async () => {
         const guarded = createPostroom({

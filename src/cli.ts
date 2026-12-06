@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { loadCaniemail } from './checks/caniemail.js'
 import { buildReport, type Report, type Severity } from './checks/report.js'
+import { parseSeznamProfile, type SeznamProfile } from './checks/seznam.js'
 import { loadConfig } from './config.js'
 import { htmlToMessage, looksLikeHtml } from './mail/import.js'
 import { parseMessage } from './mail/parse.js'
@@ -11,13 +12,14 @@ type Options = {
     clients: string[] | null
     failOn: Severity | 'never'
     json: boolean
+    seznamProfile: SeznamProfile | null
 }
 
 const USAGE = `Usage: postroom check <file.html|file.eml>... [--client <id,...>]
-       [--fail-on error|warning|never] [--json]
+       [--fail-on error|warning|never] [--json] [--seznam-profile <profile.json>]
 
 Checks email HTML offline against mail client support data. Exits with 1 when issues at the --fail-on level
-(default: error) are found.`
+(default: error) are found. --seznam-profile uses a Seznam Email profile exported from the web UI.`
 
 const parseArguments = (args: string[]): Options => {
     const options: Options = {
@@ -25,6 +27,7 @@ const parseArguments = (args: string[]): Options => {
         clients: null,
         failOn: 'error',
         json: false,
+        seznamProfile: null,
     }
 
     for (let index = 0; index < args.length; index++) {
@@ -34,6 +37,8 @@ const parseArguments = (args: string[]): Options => {
             options.json = true
         } else if (argument === '--client') {
             options.clients = (args[++index] ?? '').split(',').map((client) => client.trim()).filter(Boolean)
+        } else if (argument === '--seznam-profile') {
+            options.seznamProfile = parseSeznamProfile(JSON.parse(readFileSync(args[++index] ?? '', 'utf8')))
         } else if (argument === '--fail-on') {
             const level = args[++index]
 
@@ -129,6 +134,7 @@ const main = async (args: string[]): Promise<number> => {
             report: buildReport(await parseMessage(raw), raw.length, {
                 caniemail,
                 localHosts: config.localHosts,
+                seznamProfile: options.seznamProfile,
             }),
         })
     }

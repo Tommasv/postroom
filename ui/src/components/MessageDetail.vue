@@ -40,6 +40,7 @@ import CalendarCard from './CalendarCard.vue'
 import CompareTab from './CompareTab.vue'
 import LinksTab from './LinksTab.vue'
 import SourceView from './SourceView.vue'
+import { formatHtml, hasLongLines, identityView } from '../format'
 
 const props = defineProps<{
     id: string
@@ -57,7 +58,13 @@ const message = ref<MessageDetail | null>(null)
 const report = ref<Report | null>(null)
 const raw = ref<string | null>(null)
 const tab = ref<Tab>('preview')
-const highlight = ref<number | null>(null)
+const sourceTarget = ref<{
+    offset: number
+    seq: number
+} | null>(null)
+const FORMAT_KEY = 'postroom.formatHtml'
+const storedFormat = window.localStorage.getItem(FORMAT_KEY)
+const formatted = ref(storedFormat === '1')
 const error = ref<string | null>(null)
 const showDetails = ref(false)
 const headerFilter = ref('')
@@ -102,28 +109,47 @@ const received = computed(() => message.value === null ? '' : new Date(message.v
 }))
 const headers = computed(() => (message.value?.headers ?? []).filter(([name, value]) => headerFilter.value === ''
     || `${name} ${value}`.toLowerCase().includes(headerFilter.value.toLowerCase())))
-const issueLines = computed(() => {
-    const lines = new Map<number, 'error' | 'warning' | 'info'>()
-    const rank = {
-        error: 0,
-        warning: 1,
-        info: 2,
-    }
+const sourceView = computed(() => {
+    const html = message.value?.html ?? ''
 
-    for (const client of report.value?.clients ?? []) {
-        for (const issue of client.issues) {
-            for (const location of issue.locations) {
-                const current = lines.get(location.line)
+    return formatted.value ? formatHtml(html) : identityView(html)
+})
+const viewLineStarts = computed(() => {
+    const starts = [0]
+    const text = sourceView.value.text
 
-                if (current === undefined || rank[issue.severity] < rank[current]) {
-                    lines.set(location.line, issue.severity)
-                }
-            }
+    for (let index = 0; index < text.length; index++) {
+        if (text.charCodeAt(index) === 10) {
+            starts.push(index + 1)
         }
     }
 
-    return lines
+    return starts
 })
+
+const lineOf = (offset: number): number => {
+    const position = sourceView.value.toView(offset)
+    const starts = viewLineStarts.value
+    let low = 0
+    let high = starts.length - 1
+
+    while (low < high) {
+        const middle = Math.ceil((low + high) / 2)
+
+        if (starts[middle] <= position) {
+            low = middle
+        } else {
+            high = middle - 1
+        }
+    }
+
+    return low + 1
+}
+
+const setFormatted = (value: boolean) => {
+    formatted.value = value
+    window.localStorage.setItem(FORMAT_KEY, value ? '1' : '0')
+}
 
 const addresses = (list: Address[]) => list
     .map((entry) => entry.name === '' ? entry.address : `${entry.name} <${entry.address}>`)
@@ -149,11 +175,13 @@ const select = async (next: Tab) => {
     }
 }
 
-const showSource = async (line: number) => {
-    highlight.value = null
+const showSource = async (offset: number) => {
     tab.value = 'html'
     await nextTick()
-    highlight.value = line
+    sourceTarget.value = {
+        offset,
+        seq: (sourceTarget.value?.seq ?? 0) + 1,
+    }
 }
 
 const copyRaw = async () => {
@@ -168,6 +196,10 @@ onMounted(async () => {
     try {
         message.value = await api<MessageDetail>(`/api/messages/${props.id}`)
         report.value = await api<Report>(`/api/messages/${props.id}/report`)
+
+        if (storedFormat === null) {
+            formatted.value = hasLongLines(message.value.html ?? '')
+        }
 
         if (message.value.html === null && message.value.calendar.length === 0) {
             tab.value = 'text'
@@ -327,11 +359,11 @@ onMounted(async () => {
             <LinksTab v-else-if="tab === 'links'" :id="message.id" />
             <CompatibilityTab
                 v-else-if="tab === 'compatibility' && report" :report="report" :message-id="message.id"
-                @show-source="showSource"
+                :line-of="lineOf" @show-source="showSource"
             />
             <SourceView
-                v-else-if="tab === 'html'" :source="message.html ?? ''" :highlight="highlight"
-                :markers="issueLines"
+                v-else-if="tab === 'html'" :view="sourceView" :report="report" :formatted="formatted"
+                :target="sourceTarget" @update:formatted="setFormatted"
             />
             <div v-else-if="tab === 'text'" class="card text-card">
                 <pre v-if="message.text">{{ message.text }}</pre>

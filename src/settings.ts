@@ -1,3 +1,4 @@
+import { parseSeznamProfile, type SeznamProfile } from './checks/seznam.js'
 import { parseHostList } from './config.js'
 import type { Store } from './store/store.js'
 
@@ -15,11 +16,29 @@ export type Settings = {
     maxMessages: () => number
     maxAgeMs: () => number
     update: (change: Partial<SettingsValues>) => SettingsValues
+    seznamProfile: () => SeznamProfile | null
+    setSeznamProfile: (profile: SeznamProfile | null) => void
 }
 
 const STORAGE_KEY = 'settings'
+const SEZNAM_KEY = 'seznamProfile'
+
+const loadSeznamProfile = (store: Store): SeznamProfile | null => {
+    const stored = store.getSetting(SEZNAM_KEY)
+
+    if (stored === null || stored === 'null') {
+        return null
+    }
+
+    try {
+        return parseSeznamProfile(JSON.parse(stored))
+    } catch {
+        return null
+    }
+}
 
 export const createSettings = (store: Store, defaults: SettingsValues, baseLocalHosts: string[]): Settings => {
+    let seznamProfile = loadSeznamProfile(store)
     let current: SettingsValues = {
         ...defaults,
         ...(JSON.parse(store.getSetting(STORAGE_KEY) ?? '{}') as Partial<SettingsValues>),
@@ -43,6 +62,11 @@ export const createSettings = (store: Store, defaults: SettingsValues, baseLocal
             store.setSetting(STORAGE_KEY, JSON.stringify(current))
 
             return current
+        },
+        seznamProfile: () => seznamProfile,
+        setSeznamProfile: (profile) => {
+            seznamProfile = profile
+            store.setSetting(SEZNAM_KEY, JSON.stringify(profile))
         },
     }
 }

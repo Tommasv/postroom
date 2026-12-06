@@ -75,6 +75,7 @@ export const createInbox = (options: InboxOptions) => {
         const report = buildReport(parsed, rawLength, {
             caniemail: options.caniemail,
             localHosts: options.settings.localHosts(),
+            seznamProfile: options.settings.seznamProfile(),
         })
         const stored = store.get(id)
         const baselineId = stored === null ? null : store.baselineFor(stored.source, stored.subject)

@@ -57,6 +57,15 @@ docker compose run --rm dev npm run sample -- host.docker.internal:1025
 - **Compatibility score** per client and overall (share of the email's HTML and CSS features each client supports).
 - **Client checks**: for each client a list of HTML and CSS features it does not (or only partly) support, each with
   the line in the HTML source, the caniemail notes and a suggested fix. Switch to "By feature" for a support matrix.
+- **Findings in the code**: the HTML tab underlines the exact property, selector or tag that a client does not
+  support. Point at it (or tap it) to see which clients are affected and how to fix it; filter by client and severity
+  and jump between findings with `N` / `Shift+N`. Minified or inlined HTML is shown formatted, one tag and one CSS rule
+  per line (only in the view; the email itself is unchanged).
+- **Outlook for Windows rules** on top of caniemail, which only knows "partial" for most layout properties: padding
+  outside table cells and on button links, CSS width and height on `<div>`/`<p>`/`<span>`, max-width without an
+  Outlook-only table, `margin: auto` and negative margins, line-height without `mso-line-height-rule`, images without a
+  width attribute, web fonts that fall back to Times New Roman and a missing `PixelsPerInch` setting. Markup inside
+  `<!--[if !mso]><!-->` is not checked for Outlook, because Outlook never sees it.
 - **Approximate previews** per client and width (320–1024 px), with dark mode, blocked images and Gmail clipping.
   The Outlook for Windows preview draws VML shapes (bulletproof buttons, `v:rect` backgrounds) from `<!--[if mso]>`
   blocks, so you can see whether the Outlook fallback works.
@@ -89,7 +98,22 @@ docker compose run --rm dev npm run sample -- host.docker.internal:1025
 | Outlook.com | caniemail `outlook/outlook-com` |
 | Gmail web, Android, iOS | caniemail `gmail/*` (Google accounts) |
 | Apple Mail macOS, iOS | caniemail `apple-mail/*` |
-| Seznam Email | no public data exists; only general safety rules are applied |
+| Seznam Email | no public data exists; general safety rules, or your own test (see below) |
+
+### Seznam Email
+
+No public support data exists for Seznam Email, so Postroom lets you test it yourself once: Settings › Seznam Email
+gives you a test email with about twenty numbered boxes that turn green when a feature works. Send it to your Seznam
+mailbox yourself (Postroom never sends anything), for example with Apple Mail's Message › Send Again, Thunderbird's
+Edit as New Message, or over the SMTP server of any account you have:
+
+```bash
+curl --ssl-reqd --url smtps://smtp.example.test:465 --user you@example.test \
+    --mail-from you@example.test --mail-rcpt you@seznam.cz --upload-file postroom-seznam-test.eml
+```
+
+Write down what you see and every email is then checked against your results; features you did not test keep the
+general rules. Export the profile as JSON to share it or to use it with `postroom check --seznam-profile`.
 
 ### How accurate is it?
 
@@ -134,6 +158,10 @@ curl "http://localhost:8025/api/messages/wait?to=user@example.test&timeout=10000
 | `GET /api/settings`, `PUT /api/settings` | Retention and extra local hosts, stored in the database |
 | `POST /api/messages/recheck` | Run all checks again on every message |
 | `GET /api/messages/:id/report.md` | Checks as Markdown |
+| `GET /api/seznam` | Seznam Email tests and the stored profile |
+| `GET /api/seznam/test.eml`, `POST /api/seznam/test/import` | Download the Seznam Email test email, or add it to the inbox |
+| `PUT /api/seznam/profile`, `DELETE /api/seznam/profile` | Store (`{"testedAt": "2026-12-06", "results": {"css-at-media": "y"}}`, `y`/`a`/`n`) or delete the profile; rechecks all messages |
+| `GET /api/seznam/profile.json` | Export the profile |
 | `GET /api/faults`, `PUT /api/faults` | SMTP fault simulation: `{"mode": "off\|reject\|tempfail\|delay", ...}` |
 | `GET /api/events` | Server-sent events: `created`, `deleted`, `updated`, `faults` |
 | `GET /api/info`, `GET /api/health` | Metadata and health |
@@ -150,7 +178,8 @@ Check rendered templates offline, for example before a push. Exit code 1 means i
 docker run --rm -v "$PWD":/work -w /work ghcr.io/tommasv/postroom:0.1 postroom check var/mail/*.html --client outlook-windows,gmail-web
 ```
 
-Options: `--client <id,...>` limits the clients, `--fail-on error|warning|never`, `--json` prints the full reports.
+Options: `--client <id,...>` limits the clients, `--fail-on error|warning|never`, `--json` prints the full reports,
+`--seznam-profile <file.json>` uses a Seznam Email profile exported from the web UI.
 Client ids: `outlook-windows`, `outlook-new`, `outlook-com`, `gmail-web`, `gmail-android`, `gmail-ios`,
 `apple-mail-macos`, `apple-mail-ios`, `seznam`.
 

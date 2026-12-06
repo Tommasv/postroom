@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- The HTML tab underlines the exact place of every client finding, with the affected clients and the fix on hover,
+  a client and severity filter, keyboard navigation between findings and a formatted view of minified HTML.
+- Outlook for Windows rules that depend on the element: padding outside table cells, width, height and max-width,
+  `margin: auto`, negative margins, line-height, images without a width attribute, web font fallbacks and the
+  PixelsPerInch setting. Markup hidden from Outlook with `<!--[if !mso]><!-->` is no longer reported for it.
+- Seznam Email profile: a test email to send to your own mailbox, a checklist for the results, and checks, scores and
+  previews based on them; export and import as JSON, `postroom check --seznam-profile`.
+- Previews load `cid:` images referenced from CSS (`background-image: url(cid:…)`).
+
 ## 0.1.0
 
 First public version.

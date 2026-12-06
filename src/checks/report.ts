@@ -1,17 +1,20 @@
 import type { ParsedMessage } from '../mail/parse.js'
 import type { Caniemail, SupportLevel } from './caniemail.js'
-import { CLIENTS, type ClientProfile } from './clients.js'
+import type { ClientProfile } from './clients.js'
 import { accessibilityFindings, deliverabilityFindings } from './accessibility.js'
 import { attachmentFindings, calendarFindings, textFindings } from './content.js'
 import { fixFor } from './fixes.js'
 import { imageFindings, inboxFindings, inboxPreview, subjectFindings, type InboxPreview } from './inbox.js'
 import { isLocalHost } from './hosts.js'
 import { createPropertyResolver, scanHtml, type HtmlScan, type Occurrence } from './scan.js'
+import { REFINED_SLUGS, scanOutlook, type OutlookScan, type Range } from './outlook.js'
+import { caniemailWithProfile, clientsWithProfile, type SeznamProfile } from './seznam.js'
 import { indexSource, type SourceIndex } from './source.js'
 
 export type Severity = 'error' | 'warning' | 'info'
 
 export type IssueLocation = {
+    offset: number
     line: number
     column: number
     length: number
@@ -29,6 +32,7 @@ export type ClientIssue = {
     fix: string | null
     count: number
     locations: IssueLocation[]
+    ranges: Array<[number, number]>
 }
 
 export type ClientReport = {
@@ -49,6 +53,7 @@ export type FeatureRow = {
     url: string | null
     count: number
     firstLine: number
+    firstOffset: number
     support: Record<string, SupportLevel | null>
 }
 
@@ -113,7 +118,7 @@ export const compareWithBaseline = (baselineId: string, baseline: Report, curren
     }
 }
 
-export const REPORT_VERSION = 3
+export const REPORT_VERSION = 4
 
 export const GMAIL_CLIP_BYTES = 102 * 1024
 export const GMAIL_STYLE_LIMIT_BYTES = 16 * 1024
@@ -179,6 +184,7 @@ const SEZNAM_RULES: Record<string, SeznamRule> = {
 }
 
 const locate = (index: SourceIndex, offset: number, length: number): IssueLocation => ({
+    offset,
     ...index.position(offset),
     length,
     snippet: index.snippet(offset),
@@ -194,11 +200,44 @@ const groupBySlug = (occurrences: Occurrence[]): Map<string, Occurrence[]> => {
     return groups
 }
 
+const inside = (offset: number, ranges: Array<[number, number]>): boolean => ranges
+    .some(([start, end]) => offset >= start && offset < end)
+
+const groupsForClient = (
+    client: ClientProfile,
+    groups: Map<string, Occurrence[]>,
+    outlook: OutlookScan | null,
+): Map<string, Occurrence[]> => {
+    if (! client.mso || outlook === null) {
+        return groups
+    }
+
+    const filtered = new Map<string, Occurrence[]>()
+
+    for (const [slug, occurrences] of groups) {
+        const kept = occurrences.filter((item) => ! inside(item.offset, outlook.hidden)
+            && ! (REFINED_SLUGS.has(slug) && inside(item.offset, outlook.inlineStyles)))
+
+        if (kept.length > 0) {
+            filtered.set(slug, kept)
+        }
+    }
+
+    return filtered
+}
+
+const issueBase = (index: SourceIndex, refs: Range[]) => ({
+    count: refs.length,
+    locations: refs.slice(0, MAX_LOCATIONS).map((item) => locate(index, item.offset, item.length)),
+    ranges: refs.map((item): [number, number] => [item.offset, item.length]),
+})
+
 const clientIssues = (
     client: ClientProfile,
     groups: Map<string, Occurrence[]>,
     caniemail: Caniemail,
     index: SourceIndex,
+    outlook: OutlookScan | null,
 ): ClientIssue[] => {
     const issues: ClientIssue[] = []
 
@@ -214,12 +253,12 @@ const clientIssues = (
             title: feature.title,
             url: feature.url,
             fix: fixFor(slug),
-            count: occurrences.length,
-            locations: occurrences.slice(0, MAX_LOCATIONS).map((item) => locate(index, item.offset, item.length)),
+            ...issueBase(index, occurrences),
         }
+        const support = caniemail.support(slug, client.family, client.platform)
 
-        if (! client.hasData) {
-            const rule = SEZNAM_RULES[slug]
+        if (support === null) {
+            const rule = client.family === 'seznam' ? SEZNAM_RULES[slug] : undefined
 
             if (rule !== undefined) {
                 issues.push({
@@ -234,11 +273,10 @@ const clientIssues = (
             continue
         }
 
-        const support = caniemail.support(slug, client.family, client.platform)
-        const level = support === null ? null : SEVERITY[support.level]
+        const level = SEVERITY[support.level]
         const severity = level !== null && INFORMATIONAL.has(slug) ? 'info' : level
 
-        if (support === null || severity === null) {
+        if (severity === null) {
             continue
         }
 
@@ -251,6 +289,22 @@ const clientIssues = (
         })
     }
 
+    if (client.mso && outlook !== null) {
+        for (const finding of outlook.findings) {
+            issues.push({
+                slug: finding.id,
+                title: finding.title,
+                url: null,
+                severity: finding.severity,
+                support: finding.support,
+                testedVersion: null,
+                notes: [finding.note],
+                fix: finding.fix,
+                ...issueBase(index, finding.refs),
+            })
+        }
+    }
+
     const rank: Record<Severity, number> = {
         error: 0,
         warning: 1,
@@ -258,7 +312,7 @@ const clientIssues = (
     }
 
     return issues.sort((left, right) => rank[left.severity] - rank[right.severity]
-        || left.locations[0].line - right.locations[0].line)
+        || left.locations[0].offset - right.locations[0].offset)
 }
 
 const urlHost = (url: string): string | null => {
@@ -419,12 +473,6 @@ const generalIssues = (
                 'Add a short alt="…" (alt="" for decorative images).', ref)
         }
 
-        if (image.tag === 'img' && ! image.hasWidth) {
-            push('image-width', 'info', 'Image without width',
-                'Outlook shows images at their natural size and ignores max-width.',
-                'Set the width attribute (width="600") and style="width:100%;max-width:600px" for mobile.', ref)
-        }
-
         if (url === '') {
             push('image-empty', 'error', 'Image without src', 'An image has no source.', null, ref)
         } else if (lower.startsWith('cid:')) {
@@ -512,34 +560,47 @@ const SCORE_WEIGHTS: Record<SupportLevel, number | null> = {
     unknown: null,
 }
 
-const clientScore = (client: ClientProfile, slugs: string[], caniemail: Caniemail): number | null => {
+const clientScore = (
+    client: ClientProfile,
+    slugs: string[],
+    caniemail: Caniemail,
+    extra: SupportLevel[],
+): number | null => {
     if (! client.hasData) {
         return null
     }
 
-    const weights = slugs
-        .map((slug) => caniemail.support(slug, client.family, client.platform))
-        .map((support) => support === null ? null : SCORE_WEIGHTS[support.level])
-        .filter((weight): weight is number => weight !== null)
+    const weights = [
+        ...slugs
+            .map((slug) => caniemail.support(slug, client.family, client.platform))
+            .map((support) => support === null ? null : SCORE_WEIGHTS[support.level]),
+        ...extra.map((level) => SCORE_WEIGHTS[level]),
+    ].filter((weight): weight is number => weight !== null)
 
-    return weights.length === 0
-        ? 100
-        : Math.round(weights.reduce((total, weight) => total + weight, 0) / weights.length * 100)
+    if (weights.length === 0) {
+        return client.family === 'seznam' ? null : 100
+    }
+
+    return Math.round(weights.reduce((total, weight) => total + weight, 0) / weights.length * 100)
 }
 
 export type ReportOptions = {
     caniemail: Caniemail
     localHosts: string[]
+    seznamProfile?: SeznamProfile | null
 }
 
 export const buildReport = (message: ParsedMessage, rawSize: number, options: ReportOptions): Report => {
     const html = message.html
-    const resolveProperty = createPropertyResolver(options.caniemail.slugs)
+    const profile = options.seznamProfile ?? null
+    const caniemail = caniemailWithProfile(options.caniemail, profile)
+    const resolveProperty = createPropertyResolver(caniemail.slugs)
     const cidTypes = new Map(message.attachments
         .filter((attachment) => attachment.cid !== null)
         .map((attachment) => [(attachment.cid ?? '').toLowerCase(), attachment.contentType]))
     const scan = html === null ? null : scanHtml(html, resolveProperty, cidTypes)
     const index = html === null ? null : indexSource(html)
+    const outlook = html === null ? null : scanOutlook(html)
     const sizes: Sizes = {
         message: rawSize,
         html: html === null ? 0 : Buffer.byteLength(html),
@@ -547,16 +608,21 @@ export const buildReport = (message: ParsedMessage, rawSize: number, options: Re
         attachments: message.attachments.reduce((total, attachment) => total + attachment.size, 0),
     }
     const groups = scan === null ? new Map<string, Occurrence[]>() : groupBySlug(scan.features)
-    const scoredSlugs = [...groups.keys()].filter((slug) => ! HARMLESS.has(slug))
-    const clients = CLIENTS.map((client): ClientReport => {
-        const issues = index === null ? [] : clientIssues(client, groups, options.caniemail, index)
+    const profiles = clientsWithProfile(profile)
+    const clients = profiles.map((client): ClientReport => {
+        const relevant = groupsForClient(client, groups, outlook)
+        const issues = index === null ? [] : clientIssues(client, relevant, caniemail, index, outlook)
+        const scoredSlugs = [...relevant.keys()].filter((slug) => ! HARMLESS.has(slug))
+        const extra = client.mso && outlook !== null
+            ? outlook.findings.filter((finding) => finding.severity !== 'info').map((finding) => finding.support)
+            : []
 
         return {
             id: client.id,
             name: client.name,
             hasData: client.hasData,
             dataNote: client.dataNote,
-            score: index === null ? null : clientScore(client, scoredSlugs, options.caniemail),
+            score: index === null ? null : clientScore(client, scoredSlugs, caniemail, extra),
             errors: issues.filter((issue) => issue.severity === 'error').length,
             warnings: issues.filter((issue) => issue.severity === 'warning').length,
             infos: issues.filter((issue) => issue.severity === 'info').length,
@@ -566,7 +632,7 @@ export const buildReport = (message: ParsedMessage, rawSize: number, options: Re
     const features: FeatureRow[] = []
 
     for (const [slug, occurrences] of groups) {
-        const feature = options.caniemail.feature(slug)
+        const feature = caniemail.feature(slug)
 
         if (feature === null || index === null || HARMLESS.has(slug)) {
             continue
@@ -574,9 +640,9 @@ export const buildReport = (message: ParsedMessage, rawSize: number, options: Re
 
         const support: Record<string, SupportLevel | null> = {}
 
-        for (const client of CLIENTS) {
+        for (const client of profiles) {
             support[client.id] = client.hasData
-                ? options.caniemail.support(slug, client.family, client.platform)?.level ?? null
+                ? caniemail.support(slug, client.family, client.platform)?.level ?? null
                 : null
         }
 
@@ -590,6 +656,7 @@ export const buildReport = (message: ParsedMessage, rawSize: number, options: Re
             url: feature.url,
             count: occurrences.length,
             firstLine: index.position(occurrences[0].offset).line,
+            firstOffset: occurrences[0].offset,
             support,
         })
     }
@@ -600,7 +667,7 @@ export const buildReport = (message: ParsedMessage, rawSize: number, options: Re
 
     return {
         version: REPORT_VERSION,
-        caniemailUpdatedAt: options.caniemail.updatedAt,
+        caniemailUpdatedAt: caniemail.updatedAt,
         hasHtml: html !== null,
         sizes,
         clients,

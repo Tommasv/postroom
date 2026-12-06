@@ -383,6 +383,9 @@ export const renderPreview = (html: string, options: PreviewOptions): string => 
         return span
     }
 
+    const cssCidUrls = (css: string): string => css.replace(/url\(\s*(['"]?)cid:([^'")]+)\1\s*\)/gi,
+        (_match, _quote, cid: string) => `url('${options.cidUrl(cid.trim()).replace(/'/g, '%27')}')`)
+
     const visit = (parent: ParentNode, inBody: boolean) => {
         const children: ChildNode[] = []
 
@@ -427,7 +430,7 @@ export const renderPreview = (html: string, options: PreviewOptions): string => 
                         TextNode | undefined
 
                     if (textNode !== undefined) {
-                        textNode.value = transformStylesheet(text)
+                        textNode.value = cssCidUrls(transformStylesheet(text))
                         element.childNodes = [textNode]
                     }
                 } catch {
@@ -440,7 +443,7 @@ export const renderPreview = (html: string, options: PreviewOptions): string => 
 
             if (style !== null) {
                 try {
-                    setAttribute(element, 'style', transformInlineStyle(style))
+                    setAttribute(element, 'style', cssCidUrls(transformInlineStyle(style)))
                 } catch {
                     removeAttribute(element, 'style')
                 }

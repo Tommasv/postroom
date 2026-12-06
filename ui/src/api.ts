@@ -59,6 +59,7 @@ export type MessageDetail = Omit<MessageSummary, 'attachments'> & {
 }
 
 export type IssueLocation = {
+    offset: number
     line: number
     column: number
     length: number
@@ -76,6 +77,7 @@ export type ClientIssue = {
     fix: string | null
     count: number
     locations: IssueLocation[]
+    ranges: Array<[number, number]>
 }
 
 export type ClientReport = {
@@ -96,6 +98,7 @@ export type FeatureRow = {
     url: string | null
     count: number
     firstLine: number
+    firstOffset: number
     support: Record<string, SupportLevel | null>
 }
 
@@ -464,4 +467,20 @@ export type SettingsResponse = {
     values: SettingsValues
     defaults: SettingsValues
     builtInLocalHosts: string[]
+}
+
+export type SeznamResult = 'y' | 'a' | 'n'
+
+export type SeznamProfile = {
+    testedAt: string
+    results: Record<string, SeznamResult>
+}
+
+export type SeznamState = {
+    tests: Array<{
+        slug: string
+        title: string
+        expect: string
+    }>
+    profile: SeznamProfile | null
 }

@@ -3,7 +3,13 @@ import { existsSync } from 'node:fs'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { Caniemail } from '../checks/caniemail.js'
-import { CLIENTS, findClient } from '../checks/clients.js'
+import {
+    caniemailWithProfile,
+    clientsWithProfile,
+    parseSeznamProfile,
+    SEZNAM_TESTS,
+    seznamTestEmail,
+} from '../checks/seznam.js'
 import { reportToMarkdown } from '../checks/markdown.js'
 import type { Report } from '../checks/report.js'
 import type { Credentials } from '../config.js'
@@ -130,7 +136,7 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
         smtpPort: options.smtpPort,
         caniemailUpdatedAt: options.caniemail.updatedAt,
         localHosts: options.settings.localHosts(),
-        clients: CLIENTS.map((client) => ({
+        clients: clientsWithProfile(options.settings.seznamProfile()).map((client) => ({
             id: client.id,
             name: client.name,
             hasData: client.hasData,
@@ -325,9 +331,10 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
         const images: ImageMode = request.query.images === 'none' || request.query.images === 'all'
             ? request.query.images
             : 'local'
+        const profile = options.settings.seznamProfile()
         const client = request.query.client === undefined || request.query.client === ''
             ? null
-            : findClient(request.query.client)
+            : clientsWithProfile(profile).find((candidate) => candidate.id === request.query.client) ?? null
 
         if (request.query.client !== undefined && request.query.client !== '' && client === null) {
             return reply.code(400).send({
@@ -356,7 +363,7 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
                 client,
                 dark: request.query.dark === '1' || request.query.dark === 'true',
                 images,
-                caniemail: options.caniemail,
+                caniemail: caniemailWithProfile(options.caniemail, profile),
                 cidUrl: (cid) => `/api/messages/${encodeURIComponent(request.params.id)}/cid/`
                     + encodeURIComponent(cid),
             }))
@@ -443,6 +450,69 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
             values,
             defaults: options.settings.defaults,
             builtInLocalHosts: options.settings.baseLocalHosts,
+        }
+    })
+
+    app.get('/api/seznam', async () => ({
+        tests: SEZNAM_TESTS,
+        profile: options.settings.seznamProfile(),
+    }))
+
+    app.get('/api/seznam/test.eml', async (_request, reply) => reply
+        .header('Content-Type', 'message/rfc822')
+        .header('Content-Disposition', 'attachment; filename="postroom-seznam-test.eml"')
+        .send(seznamTestEmail()))
+
+    app.post('/api/seznam/test/import', async (_request, reply) => reply.code(201).send({
+        id: await inbox.ingest(seznamTestEmail(), {
+            from: 'test@postroom.test',
+            to: ['test@postroom.test'],
+            helo: 'import',
+            remoteAddress: '',
+            source: 'postroom',
+        }),
+    }))
+
+    app.get('/api/seznam/profile.json', async (_request, reply) => {
+        const profile = options.settings.seznamProfile()
+
+        if (profile === null) {
+            return reply.code(404).send({
+                error: 'No Seznam Email profile yet',
+            })
+        }
+
+        return reply
+            .header('Content-Disposition', `attachment; filename="seznam-profile-${profile.testedAt}.json"`)
+            .send({
+                client: 'seznam',
+                ...profile,
+            })
+    })
+
+    app.put<{
+        Body: unknown
+    }>('/api/seznam/profile', async (request, reply) => {
+        try {
+            options.settings.setSeznamProfile(parseSeznamProfile(request.body))
+        } catch (exception) {
+            return reply.code(400).send({
+                error: exception instanceof Error ? exception.message : String(exception),
+            })
+        }
+
+        return {
+            profile: options.settings.seznamProfile(),
+            rechecked: await inbox.refreshReports(true),
+        }
+    })
+
+    app.delete('/api/seznam/profile', async () => {
+        options.settings.setSeznamProfile(null)
+
+        return {
+            profile: null,
+            rechecked: await inbox.refreshReports(true),
         }
     })
 

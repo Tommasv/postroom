@@ -3,6 +3,7 @@ import { Bell, BellOff, Check, Copy, Mail, Monitor, Moon, Settings, Sun } from '
 import { computed, onMounted, ref } from 'vue'
 import { api, copyText, type Info } from './api'
 import FaultsMenu from './components/FaultsMenu.vue'
+import SeznamDialog from './components/SeznamDialog.vue'
 import SettingsDialog from './components/SettingsDialog.vue'
 import { live } from './events'
 import { notificationsEnabled, toggleNotifications } from './notifications'
@@ -11,6 +12,13 @@ import { cycleTheme, themeMode } from './theme'
 const info = ref<Info | null>(null)
 const copied = ref(false)
 const showSettings = ref(false)
+const showSeznam = ref(false)
+
+const openSeznam = () => {
+    showSettings.value = false
+    showSeznam.value = true
+}
+
 const smtpAddress = computed(() => `${window.location.hostname}:${info.value?.smtpPort ?? 1025}`)
 const themeLabel = computed(() => ({
     system: 'Theme: system',
@@ -68,7 +76,8 @@ onMounted(async () => {
         </div>
     </header>
     <RouterView :info="info" />
-    <SettingsDialog v-if="showSettings" @close="showSettings = false" />
+    <SettingsDialog v-if="showSettings" @close="showSettings = false" @seznam="openSeznam" />
+    <SeznamDialog v-if="showSeznam" @close="showSeznam = false" />
 </template>
 
 <style scoped>
