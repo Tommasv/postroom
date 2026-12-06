@@ -484,3 +484,34 @@ export type SeznamState = {
     }>
     profile: SeznamProfile | null
 }
+
+export type OutlookFixId = 'ghost-table' | 'button' | 'center-table' | 'line-height' | 'image-width' | 'web-font'
+    | 'dpi'
+
+export type OutlookFixResult = {
+    subject: string
+    hasHtml: boolean
+    html: string
+    fixes: Array<{
+        id: OutlookFixId
+        title: string
+        description: string
+        applied: boolean
+        changes: Array<{
+            offset: number
+            length: number
+            before: string
+            after: string
+        }>
+    }>
+    score: {
+        before: number | null
+        after: number | null
+    }
+    remaining: Array<{
+        slug: string
+        title: string
+        severity: Severity
+        count: number
+    }>
+}

@@ -65,7 +65,14 @@ docker compose run --rm dev npm run sample -- host.docker.internal:1025
   outside table cells and on button links, CSS width and height on `<div>`/`<p>`/`<span>`, max-width without an
   Outlook-only table, `margin: auto` and negative margins, line-height without `mso-line-height-rule`, images without a
   width attribute, web fonts that fall back to Times New Roman and a missing `PixelsPerInch` setting. Markup inside
-  `<!--[if !mso]><!-->` is not checked for Outlook, because Outlook never sees it.
+  `<!--[if !mso]><!-->` is not checked for Outlook, because Outlook never sees it. A block that sits directly in an
+  Outlook-only table with a width, `align="center"` or padding counts as fixed.
+- **Fix for Outlook**: one click turns the Outlook findings it can fix safely into markup that only Outlook reads, so
+  other clients do not change: Outlook-only tables for max-width, fixed widths, `margin: auto` and padding, an
+  Outlook-only cell for padded button links, `align="center"` on tables, `mso-line-height-rule: exactly`, width
+  attributes on images, `mso-font-alt` for web fonts and the `PixelsPerInch` setting. You see every change, the Outlook
+  score before and after and what is left to fix by hand, and can copy or download the fixed HTML to carry the changes
+  over to your template.
 - **Approximate previews** per client and width (320–1024 px), with dark mode, blocked images and Gmail clipping.
   The Outlook for Windows preview draws VML shapes (bulletproof buttons, `v:rect` backgrounds) from `<!--[if mso]>`
   blocks, so you can see whether the Outlook fallback works.
@@ -158,6 +165,8 @@ curl "http://localhost:8025/api/messages/wait?to=user@example.test&timeout=10000
 | `GET /api/settings`, `PUT /api/settings` | Retention and extra local hosts, stored in the database |
 | `POST /api/messages/recheck` | Run all checks again on every message |
 | `GET /api/messages/:id/report.md` | Checks as Markdown |
+| `POST /api/messages/:id/outlook-fix` | Outlook fixes with every change, the score before and after and what is left (`{"fixes": ["ghost-table", "dpi"]}` limits them; the body may be empty) |
+| `GET /api/messages/:id/outlook-fix.html?fixes=…` | Download the fixed HTML |
 | `GET /api/seznam` | Seznam Email tests and the stored profile |
 | `GET /api/seznam/test.eml`, `POST /api/seznam/test/import` | Download the Seznam Email test email, or add it to the inbox |
 | `PUT /api/seznam/profile`, `DELETE /api/seznam/profile` | Store (`{"testedAt": "2026-12-06", "results": {"css-at-media": "y"}}`, `y`/`a`/`n`) or delete the profile; rechecks all messages |

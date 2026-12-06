@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Fix for Outlook: turns the Outlook for Windows findings it can fix safely into Outlook-only markup (tables in
+  `<!--[if mso]>` for width, centering and padding, cells for padded buttons, `mso-line-height-rule`, `mso-font-alt`,
+  image width attributes, `align="center"` and `PixelsPerInch`), shows every change and the score before and after,
+  and lets you copy or download the fixed HTML.
+- Outlook rules accept a block that sits directly in an Outlook-only table with a width, `align="center"` or padding.
+
 ## 0.2.0
 
 - The HTML tab underlines the exact place of every client finding, with the affected clients and the fix on hover,

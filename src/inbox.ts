@@ -186,6 +186,7 @@ export const createInbox = (options: InboxOptions) => {
         emit,
         ingest,
         refreshReports,
+        reportFor,
         faults: () => faults,
         setFaults: (next: Faults) => {
             faults = next

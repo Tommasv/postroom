@@ -30,7 +30,7 @@ export type OutlookScan = {
 export const REFINED_SLUGS = new Set(['css-padding', 'css-width', 'css-height', 'css-max-width', 'css-margin',
     'css-line-height'])
 
-type Declaration = {
+export type Declaration = {
     property: string
     value: string
     offset: number
@@ -171,14 +171,14 @@ const RULES = {
     },
 } satisfies Record<string, Rule>
 
-const CELLS = new Set(['td', 'th'])
-const NO_SIZE = new Set(['body', 'div', 'p', 'span'])
+export const CELLS = new Set(['td', 'th'])
+export const NO_SIZE = new Set(['body', 'div', 'p', 'span'])
 const NO_MARGIN = new Set(['body', 'span'])
 const MSO_BLOCK = /<!--\[if\s+[^\]]*mso[^\]]*\]>([\s\S]*?)<!\[endif\]-->/gi
 const NOT_MSO_START = /<!--\[if\s+!\s*mso[^\]]*\]>\s*<!-->/gi
 const NOT_MSO_END = /<!--\s*<!\[endif\]\s*-->/i
 
-const hiddenFromOutlook = (html: string): Array<[number, number]> => {
+export const hiddenFromOutlook = (html: string): Array<[number, number]> => {
     const ranges: Array<[number, number]> = []
 
     for (const match of html.matchAll(NOT_MSO_START)) {
@@ -191,16 +191,16 @@ const hiddenFromOutlook = (html: string): Array<[number, number]> => {
     return ranges
 }
 
-const msoBlocks = (html: string): string[] => [...html.matchAll(MSO_BLOCK)]
+export const msoBlocks = (html: string): string[] => [...html.matchAll(MSO_BLOCK)]
     .filter((match) => ! match[0].toLowerCase().startsWith('<!--[if !'))
     .map((match) => match[1].toLowerCase())
 
-const isZero = (value: string): boolean => /^(0(px|em|rem|%)?\s*)+$/i.test(value.trim())
+export const isZero = (value: string): boolean => /^(0(px|em|rem|%)?\s*)+$/i.test(value.trim())
 
-const firstFamily = (value: string): string => (value.split(',')[0] ?? '').trim().replace(/^['"]|['"]$/g, '')
+export const firstFamily = (value: string): string => (value.split(',')[0] ?? '').trim().replace(/^['"]|['"]$/g, '')
     .toLowerCase()
 
-const declarationsOf = (css: string, offset: number, context: 'declarationList' | 'stylesheet'): Array<{
+export const declarationsOf = (css: string, offset: number, context: 'declarationList' | 'stylesheet'): Array<{
     declarations: Declaration[]
 }> => {
     const blocks: Array<{
@@ -229,7 +229,7 @@ const declarationsOf = (css: string, offset: number, context: 'declarationList' 
                         property: node.property.toLowerCase(),
                         value: csstree.generate(node.value),
                         offset: loc.start.offset,
-                        length: loc.end.offset - loc.start.offset,
+                        length: css.slice(loc.start.offset - offset, loc.end.offset - offset).trimEnd().length,
                     })
                 },
             })
@@ -253,7 +253,7 @@ const declarationsOf = (css: string, offset: number, context: 'declarationList' 
     return blocks
 }
 
-const valueRange = (html: string, start: number, end: number): [number, number] => {
+export const valueRange = (html: string, start: number, end: number): [number, number] => {
     const raw = html.slice(start, end)
     const equals = raw.indexOf('=')
 
@@ -272,7 +272,7 @@ const valueRange = (html: string, start: number, end: number): [number, number] 
     return quote === '"' || quote === '\'' ? [start + valueStart + 1, end - 1] : [start + valueStart, end]
 }
 
-const webFontNames = (html: string, styles: string[]): Set<string> => {
+export const webFontNames = (html: string, styles: string[]): Set<string> => {
     const names = new Set<string>()
 
     for (const style of styles) {
@@ -288,6 +288,41 @@ const webFontNames = (html: string, styles: string[]): Set<string> => {
     }
 
     return names
+}
+
+const GHOST_OPEN = /^\[if\s+[^\]!]*mso[^\]]*\]>[\s\S]*<t[dh]\b[^>]*>\s*<!\[endif\]$/i
+
+export const ghostCommentBefore = (element: Element): DefaultTreeAdapterMap['commentNode'] | null => {
+    const siblings = element.parentNode?.childNodes ?? []
+    let index = siblings.indexOf(element) - 1
+
+    while (index >= 0) {
+        const sibling = siblings[index]
+
+        if (sibling.nodeName === '#text' && 'value' in sibling && sibling.value.trim() === '') {
+            index--
+            continue
+        }
+
+        return sibling.nodeName === '#comment' && 'data' in sibling && GHOST_OPEN.test(sibling.data) ? sibling : null
+    }
+
+    return null
+}
+
+export const ghostBefore = (element: Element): string | null => ghostCommentBefore(element)?.data.toLowerCase()
+    ?? null
+
+const ghostHas = (ghost: string | null, part: 'padding' | 'width' | 'center'): boolean => {
+    if (ghost === null) {
+        return false
+    }
+
+    if (part === 'padding') {
+        return /<t[dh]\b[^>]*padding/.test(ghost)
+    }
+
+    return part === 'width' ? /<table\b[^>]*\swidth=/.test(ghost) : /<table\b[^>]*\salign=["']?center/.test(ghost)
 }
 
 export const scanOutlook = (html: string): OutlookScan => {
@@ -335,8 +370,11 @@ export const scanOutlook = (html: string): OutlookScan => {
 
     visit(document)
 
-    const inspectInline = (tag: string, declarations: Declaration[], widthAttribute: boolean) => {
+    const inspectInline = (element: Element, tag: string, declarations: Declaration[]) => {
         const has = (property: string) => declarations.some((declaration) => declaration.property === property)
+        const attribute = (name: string) => element.attrs.find((attr) => attr.name.toLowerCase() === name)?.value
+        const widthAttribute = attribute('width') !== undefined
+        const ghost = ghostBefore(element)
 
         for (const declaration of declarations) {
             const property = declaration.property
@@ -345,11 +383,11 @@ export const scanOutlook = (html: string): OutlookScan => {
             const at = (rule: Rule) => report(rule, declaration.offset, declaration.length)
 
             if (property === 'padding' || property.startsWith('padding-')) {
-                if (! CELLS.has(tag) && ! isZero(value)) {
+                if (! CELLS.has(tag) && ! isZero(value) && ! ghostHas(ghost, 'padding')) {
                     at(tag === 'a' ? RULES.linkPadding : RULES.padding)
                 }
             } else if (property === 'width') {
-                if (NO_SIZE.has(tag) && ! ['auto', '100%'].includes(lower)) {
+                if (NO_SIZE.has(tag) && ! ['auto', '100%'].includes(lower) && ! ghostHas(ghost, 'width')) {
                     at(RULES.width)
                 }
             } else if (property === 'height') {
@@ -359,13 +397,15 @@ export const scanOutlook = (html: string): OutlookScan => {
             } else if (property === 'max-width') {
                 const fixedCell = CELLS.has(tag) && (widthAttribute || has('width'))
 
-                if (tag !== 'table' && tag !== 'img' && ! fixedCell && ! ['none', '100%'].includes(lower)) {
+                if (tag !== 'table' && tag !== 'img' && ! fixedCell && ! ['none', '100%'].includes(lower)
+                    && ! ghostHas(ghost, 'width')) {
                     at(ghostTable ? RULES.maxWidthGhost : RULES.maxWidth)
                 }
             } else if (property === 'margin' || property.startsWith('margin-')) {
                 if (NO_MARGIN.has(tag) && ! isZero(value)) {
                     at(RULES.marginElement)
-                } else if (/\bauto\b/.test(lower)) {
+                } else if (/\bauto\b/.test(lower) && ! ghostHas(ghost, 'center')
+                    && attribute('align')?.toLowerCase() !== 'center') {
                     at(RULES.marginAuto)
                 } else if (/(^|\s)-\d/.test(lower)) {
                     at(RULES.marginNegative)
@@ -405,8 +445,8 @@ export const scanOutlook = (html: string): OutlookScan => {
             inlineStyles.push([start, end])
 
             if (visible(start)) {
-                inspectInline(tag, declarationsOf(html.slice(start, end), start, 'declarationList')[0]
-                    ?.declarations ?? [], element.attrs.some((attr) => attr.name.toLowerCase() === 'width'))
+                inspectInline(element, tag, declarationsOf(html.slice(start, end), start, 'declarationList')[0]
+                    ?.declarations ?? [])
             }
         }
 

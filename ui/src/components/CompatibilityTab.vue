@@ -18,6 +18,7 @@ import {
     Paperclip,
     Ruler,
     TriangleAlert,
+    Wand2,
 } from 'lucide-vue-next'
 import { computed, nextTick, ref } from 'vue'
 import {
@@ -31,6 +32,7 @@ import {
     type SupportLevel,
 } from '../api'
 import ClientTile from './ClientTile.vue'
+import OutlookFixDialog from './OutlookFixDialog.vue'
 import ScoreRing from './ScoreRing.vue'
 
 const props = defineProps<{
@@ -44,6 +46,7 @@ const emit = defineEmits<{
 }>()
 
 const view = ref<'clients' | 'matrix'>('clients')
+const fixing = ref(false)
 const worst = [...props.report.clients]
     .filter((client) => client.hasData)
     .sort((left, right) => (left.score ?? 100) - (right.score ?? 100))[0]
@@ -274,6 +277,12 @@ const meterTone = (value: number, limit: number) => {
                             review
                         </span>
                     </div>
+                    <button
+                        v-if="selected.id === 'outlook-windows' && selected.issues.length > 0" class="btn fix-button"
+                        title="Fix for Outlook" @click="fixing = true"
+                    >
+                        <Wand2 class="icon" /><span>Fix for Outlook</span>
+                    </button>
                     <ScoreRing v-if="selected.score !== null" :score="selected.score" :size="46" :stroke="5" />
                 </header>
                 <div v-if="selected.dataNote" class="callout" :class="selected.hasData ? 'info' : 'warning'">
@@ -458,6 +467,10 @@ const meterTone = (value: number, limit: number) => {
                 </div>
             </div>
         </section>
+        <OutlookFixDialog
+            v-if="fixing" :message-id="messageId" @close="fixing = false"
+            @show-source="(offset) => emit('show-source', offset)"
+        />
     </div>
 </template>
 
@@ -619,6 +632,10 @@ const meterTone = (value: number, limit: number) => {
 
 .issues-head .muted {
     font-size: 12.5px;
+}
+
+.fix-button {
+    flex-shrink: 0;
 }
 
 .issues > .callout {
@@ -1069,6 +1086,10 @@ button.line-chip:hover {
     }
 
     .hint {
+        display: none;
+    }
+
+    .fix-button span {
         display: none;
     }
 

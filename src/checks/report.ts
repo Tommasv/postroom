@@ -118,7 +118,7 @@ export const compareWithBaseline = (baselineId: string, baseline: Report, curren
     }
 }
 
-export const REPORT_VERSION = 4
+export const REPORT_VERSION = 5
 
 export const GMAIL_CLIP_BYTES = 102 * 1024
 export const GMAIL_STYLE_LIMIT_BYTES = 16 * 1024

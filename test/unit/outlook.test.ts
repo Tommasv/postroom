@@ -74,11 +74,17 @@ describe('Outlook for Windows rules', () => {
         expect(issue('outlook-line-height')?.count).toBe(1)
     })
 
-    it('softens max-width when the email has an Outlook-only table', async () => {
-        const outlook = await outlookFor('<!--[if mso]><table width="600"><tr><td><![endif]-->'
-            + '<div style="max-width:600px">A</div><!--[if mso]></td></tr></table><![endif]-->')
+    it('accepts blocks wrapped in an Outlook-only table and softens max-width elsewhere', async () => {
+        const ghost = '<!--[if mso]><table width="600" align="center"><tr><td style="padding:8px"><![endif]-->'
+        const close = '<!--[if mso]></td></tr></table><![endif]-->'
+        const wrapped = await outlookFor(`${ghost}<div style="max-width:600px;margin:0 auto;padding:8px">A</div>`
+            + close)
+        const nested = await outlookFor(`${ghost}<div><div style="max-width:300px">A</div></div>${close}`)
 
-        expect(outlook.issues.find((issue) => issue.slug === 'outlook-max-width')?.severity).toBe('warning')
+        expect(slugs(wrapped)).not.toContain('outlook-max-width')
+        expect(slugs(wrapped)).not.toContain('outlook-margin-auto')
+        expect(slugs(wrapped)).not.toContain('outlook-padding')
+        expect(nested.issues.find((issue) => issue.slug === 'outlook-max-width')?.severity).toBe('warning')
     })
 
     it('reports images without a width attribute', async () => {

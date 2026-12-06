@@ -11,6 +11,7 @@ import {
     seznamTestEmail,
 } from '../checks/seznam.js'
 import { reportToMarkdown } from '../checks/markdown.js'
+import { fixOutlook, OUTLOOK_FIXES, type OutlookFixId } from '../checks/outlook-fix.js'
 import type { Report } from '../checks/report.js'
 import type { Credentials } from '../config.js'
 import type { Faults, Inbox, InboxEvent } from '../inbox.js'
@@ -235,6 +236,79 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
         }
 
         return reply.header('Content-Type', 'application/json; charset=utf-8').send(message.report)
+    })
+
+    const outlookFix = async (id: string, fixes: unknown) => {
+        const message = store.get(id)
+        const raw = store.raw(id)
+
+        if (message === null || raw === null) {
+            return null
+        }
+
+        const parsed = await parseMessage(raw)
+        const html = parsed.html ?? ''
+        const known = new Set<string>(OUTLOOK_FIXES.map((fix) => fix.id))
+        const selected = Array.isArray(fixes)
+            ? new Set(fixes.filter((fix): fix is OutlookFixId => typeof fix === 'string' && known.has(fix)))
+            : undefined
+        const result = fixOutlook(html, selected)
+        const outlookOf = (report: Report) => report.clients.find((client) => client.id === 'outlook-windows')
+        const before = outlookOf(inbox.reportFor(id, parsed, raw.length))
+        const after = outlookOf(inbox.reportFor(id, {
+            ...parsed,
+            html: result.html,
+        }, raw.length + Buffer.byteLength(result.html) - Buffer.byteLength(html)))
+
+        return {
+            subject: message.subject,
+            hasHtml: parsed.html !== null,
+            ...result,
+            score: {
+                before: before?.score ?? null,
+                after: after?.score ?? null,
+            },
+            remaining: (after?.issues ?? []).map((issue) => ({
+                slug: issue.slug,
+                title: issue.title,
+                severity: issue.severity,
+                count: issue.count,
+            })),
+        }
+    }
+
+    app.post<IdParams & {
+        Body: {
+            fixes?: unknown
+        } | null
+    }>('/api/messages/:id/outlook-fix', async (request, reply) => {
+        const result = await outlookFix(request.params.id, request.body?.fixes)
+
+        return result === null ? reply.code(404).send({
+            error: 'Message not found',
+        }) : result
+    })
+
+    app.get<IdParams & {
+        Querystring: {
+            fixes?: string
+        }
+    }>('/api/messages/:id/outlook-fix.html', async (request, reply) => {
+        const fixes = request.query.fixes
+        const result = await outlookFix(request.params.id, fixes === undefined ? undefined : fixes.split(','))
+
+        if (result === null) {
+            return reply.code(404).send({
+                error: 'Message not found',
+            })
+        }
+
+        const filename = (result.subject || 'email').replace(/[^\w.-]+/g, '-').slice(0, 60)
+
+        return reply
+            .header('Content-Type', 'text/html; charset=utf-8')
+            .header('Content-Disposition', `attachment; filename="${filename}-outlook.html"`)
+            .send(result.html)
     })
 
     app.get<IdParams>('/api/messages/:id/report.md', async (request, reply) => {

@@ -554,6 +554,71 @@ describe('Seznam Email profile API', () => {
     })
 })
 
+describe('Outlook fixes API', () => {
+    it('fixes the HTML of a message, scores it and offers it as a download', async () => {
+        const html = '<!DOCTYPE html><html><head></head><body><div style="max-width:600px;margin:0 auto;'
+            + 'padding:16px;line-height:20px">Hello</div></body></html>'
+        const imported = await api<{
+            id: string
+        }>('/api/messages/import?name=Outlook%20fix', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'text/html',
+            },
+            body: html,
+        })
+        const fixed = await api<{
+            html: string
+            fixes: Array<{
+                id: string
+                applied: boolean
+                changes: unknown[]
+            }>
+            score: {
+                before: number
+                after: number
+            }
+            remaining: Array<{
+                slug: string
+            }>
+        }>(`/api/messages/${imported.id}/outlook-fix`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({}),
+        })
+
+        expect(fixed.fixes.filter((fix) => fix.applied).map((fix) => fix.id)).toEqual(['ghost-table', 'line-height',
+            'dpi'])
+        expect(fixed.html).toContain('<!--[if mso]><table role="presentation" width="600" align="center"')
+        expect(fixed.score.after).toBeGreaterThan(fixed.score.before)
+        expect(fixed.remaining.some((issue) => issue.slug.startsWith('outlook-'))).toBe(false)
+
+        const partial = await api<{
+            html: string
+        }>(`/api/messages/${imported.id}/outlook-fix`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                fixes: ['line-height', 'unknown'],
+            }),
+        })
+
+        expect(partial.html).toBe(html.replace('line-height', 'mso-line-height-rule: exactly; line-height'))
+
+        const download = await fetch(`${base}/api/messages/${imported.id}/outlook-fix.html?fixes=dpi`)
+
+        expect(download.headers.get('content-disposition')).toBe('attachment; filename="Outlook-fix-outlook.html"')
+        expect(await download.text()).toContain('<o:PixelsPerInch>96</o:PixelsPerInch>')
+        expect((await fetch(`${base}/api/messages/missing/outlook-fix`, {
+            method: 'POST',
+        })).status).toBe(404)
+    })
+})
+
 describe('access protection for a server', () => {
     it('asks for the password everywhere except the health check when POSTROOM_AUTH is set', async () => {
         const guarded = createPostroom({
