@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Fix for Outlook: turns the Outlook for Windows findings it can fix safely into Outlook-only markup (tables in
   `<!--[if mso]>` for width, centering and padding, cells for padded buttons, `mso-line-height-rule`, `mso-font-alt`,
