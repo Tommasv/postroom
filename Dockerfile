@@ -23,7 +23,7 @@ LABEL org.opencontainers.image.title="Postroom" \
     org.opencontainers.image.description="A local SMTP inbox that checks how emails render across mail clients." \
     org.opencontainers.image.source="https://github.com/Tommasv/postroom" \
     org.opencontainers.image.licenses="MIT" \
-    org.opencontainers.image.version="0.1.0"
+    org.opencontainers.image.version="0.2.0"
 ENV NODE_ENV=production \
     POSTROOM_DATA_DIR=/app/data
 WORKDIR /opt/postroom

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - The HTML tab underlines the exact place of every client finding, with the affected clients and the fix on hover,
   a client and severity filter, keyboard navigation between findings and a formatted view of minified HTML.
