@@ -119,6 +119,10 @@ export default tseslint.config(
                     name,
                     message: 'Postroom never talks to the outside world; outbound network clients are not allowed.',
                 })),
+                patterns: [{
+                    regex: '^nodemailer/(?!lib/mail-composer$)',
+                    message: 'Only the nodemailer MIME composer is allowed; Postroom never sends mail out.',
+                }],
             }],
             'no-restricted-globals': ['error', {
                 name: 'fetch',
@@ -127,6 +131,13 @@ export default tseslint.config(
                 name: 'WebSocket',
                 message: 'Postroom never talks to the outside world.',
             }],
+        },
+    },
+    {
+        files: ['test/compat/**/*.mjs'],
+        languageOptions: {
+            globals: Object.fromEntries(['Buffer', 'FormData', 'URL', 'console', 'fetch', 'process']
+                .map((name) => [name, 'readonly'])),
         },
     },
     {

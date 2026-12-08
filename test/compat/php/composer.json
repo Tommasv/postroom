@@ -1,0 +1,20 @@
+{
+    "name": "postroom/compat-php",
+    "description": "Official PHP SDKs of email providers, used to check Postroom's API compatibility",
+    "type": "project",
+    "require": {
+        "aws/aws-sdk-php": "*",
+        "ecomailcz/ecomail": "*",
+        "getbrevo/brevo-php": "*",
+        "mailgun/mailgun-php": "*",
+        "nyholm/psr7": "*",
+        "sendgrid/sendgrid": "*",
+        "symfony/http-client": "*",
+        "wildbit/postmark-php": "*"
+    },
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": true
+        }
+    }
+}

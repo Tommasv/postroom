@@ -48,6 +48,7 @@ export const createPostroom = (config: Config) => {
         smtpPort: config.publishedSmtpPort,
         maxImportSize: config.maxMessageSize,
         auth: config.auth,
+        apiKeys: config.apiKeys,
     })
     const pruneTimer = setInterval(() => inbox.prune(), 60 * 60 * 1000)
 

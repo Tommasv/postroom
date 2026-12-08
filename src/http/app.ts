@@ -21,6 +21,8 @@ import { extractCodes, extractLinks } from '../mail/extract.js'
 import { htmlToMessage, looksLikeHtml } from '../mail/import.js'
 import { parseMessage, readAttachment, readAttachmentByCid } from '../mail/parse.js'
 import { renderPreview, type ImageMode } from '../preview/render.js'
+import type { ProviderKeys } from '../providers/context.js'
+import { registerProviders } from '../providers/index.js'
 import type { MessageFilter, StoredMessage } from '../store/store.js'
 import type { Settings, SettingsValues } from '../settings.js'
 import { registerMailhogApi } from './mailhog.js'
@@ -34,6 +36,7 @@ export type HttpOptions = {
     smtpPort: number
     maxImportSize: number
     auth: Credentials | null
+    apiKeys: ProviderKeys
 }
 
 type IdParams = {
@@ -48,6 +51,7 @@ type ListQuery = {
     to?: string
     subject?: string
     source?: string
+    channel?: string
     since?: string
     limit?: string
     offset?: string
@@ -66,6 +70,7 @@ const filterFrom = (query: ListQuery): MessageFilter => ({
     to: query.to === '' ? undefined : query.to,
     subject: query.subject === '' ? undefined : query.subject,
     source: query.source === '' ? undefined : query.source,
+    channel: query.channel === '' ? undefined : query.channel,
     since: query.since === undefined || query.since === '' ? undefined : new Date(query.since).getTime()
         || Number(query.since),
 })
@@ -88,6 +93,7 @@ const summary = (message: StoredMessage) => {
         read: message.read,
         pinned: message.pinned,
         source: message.source,
+        channel: message.channel,
         score: report?.score ?? null,
         regressed: report?.baseline?.regressed ?? false,
         errors: report?.errors ?? 0,
@@ -116,7 +122,7 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
             const given = Buffer.from(request.headers.authorization ?? '')
             const valid = given.length === expected.length && timingSafeEqual(given, expected)
 
-            if (valid || request.url === '/api/health') {
+            if (valid || request.url === '/api/health' || request.routeOptions.config.provider === true) {
                 return
             }
 
@@ -193,6 +199,7 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
             ...summary(message),
             ...parsed,
             helo: message.helo,
+            api: message.meta === null ? null : JSON.parse(message.meta) as unknown,
             isBaseline: store.isBaseline(message.id),
             fromAddresses: from,
             toAddresses: to,
@@ -799,9 +806,9 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
         const body = request.body ?? {}
         const mode = body.mode ?? inbox.faults().mode
 
-        if (! ['off', 'reject', 'tempfail', 'delay'].includes(mode)) {
+        if (! ['off', 'reject', 'tempfail', 'delay', 'auth'].includes(mode)) {
             return reply.code(400).send({
-                error: 'mode must be one of off, reject, tempfail, delay',
+                error: 'mode must be one of off, reject, tempfail, delay, auth',
             })
         }
 
@@ -838,6 +845,10 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
     })
 
     registerMailhogApi(app, inbox)
+    registerProviders(app, inbox, {
+        keys: options.apiKeys,
+        maxMessageSize: options.maxImportSize,
+    })
 
     if (options.uiDir !== null && existsSync(options.uiDir)) {
         app.register(fastifyStatic, {

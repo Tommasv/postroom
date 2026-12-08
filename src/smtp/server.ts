@@ -35,6 +35,14 @@ export const createSmtpServer = (options: SmtpOptions): SMTPServer => new SMTPSe
             return
         }
 
+        if (fault?.mode === 'auth') {
+            callback(Object.assign(new Error('Authentication credentials invalid (simulated by Postroom)'), {
+                responseCode: 535,
+            }))
+
+            return
+        }
+
         if (fault?.mode === 'tempfail') {
             callback(Object.assign(new Error('Try again later (simulated by Postroom)'), {
                 responseCode: 451,

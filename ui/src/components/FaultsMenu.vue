@@ -15,19 +15,27 @@ const MODES: Array<{
         hint: 'Accept every message.',
     },
     {
+        id: 'auth',
+        label: 'Invalid key',
+        hint: 'APIs answer with the provider\'s invalid key error (401/403), SMTP answers 535. Use it to test '
+            + 'what happens when credentials expire.',
+    },
+    {
         id: 'tempfail',
-        label: '451 temporary',
-        hint: 'RCPT TO answers 451 "try again later". Use it to test retries and queues.',
+        label: 'Rate limit',
+        hint: 'APIs answer with the provider\'s rate limit error (429 or Throttling), SMTP answers 451. Use it to '
+            + 'test retries and queues.',
     },
     {
         id: 'reject',
-        label: '550 reject',
-        hint: 'RCPT TO answers 550 "mailbox unavailable". Use it to test bounce handling.',
+        label: 'Rejected recipient',
+        hint: 'APIs answer with the provider\'s rejected recipient error, SMTP answers 550. Use it to test '
+            + 'bounce handling.',
     },
     {
         id: 'delay',
         label: 'Slow server',
-        hint: 'Messages are accepted after a delay. Use it to test timeouts.',
+        hint: 'Messages are accepted after a delay, over SMTP and the APIs. Use it to test timeouts.',
     },
 ]
 
@@ -70,13 +78,13 @@ onBeforeUnmount(() => {
 
 <template>
     <div ref="root" class="faults">
-        <button class="trigger" :class="{ active }" title="Simulate SMTP failures" @click="open = ! open">
+        <button class="trigger" :class="{ active }" title="Simulate delivery failures" @click="open = ! open">
             <Zap class="icon-sm" />
             <span class="trigger-label">{{ active ? 'Faults on' : 'Faults' }}</span>
         </button>
         <div v-if="open && faults" class="panel card">
-            <h3>Simulate SMTP failures</h3>
-            <p class="muted small">Test how your app copes when mail delivery fails. Applies to new SMTP sessions.</p>
+            <h3>Simulate delivery failures</h3>
+            <p class="muted small">Test how your app copes when sending fails, over SMTP and the provider APIs.</p>
             <div class="modes">
                 <button
                     v-for="mode in MODES" :key="mode.id" class="mode" :class="{ selected: faults.mode === mode.id }"
@@ -180,6 +188,10 @@ h3 {
     font-size: 12.5px;
     font-weight: 500;
     color: var(--text-2);
+}
+
+.mode:first-child {
+    grid-column: 1 / -1;
 }
 
 .mode.selected {

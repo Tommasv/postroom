@@ -16,6 +16,7 @@ export type MessageSummary = {
     read: boolean
     pinned: boolean
     source: string
+    channel: string
     score: number | null
     regressed: boolean
     errors: number
@@ -41,7 +42,28 @@ export type Attachment = {
     } | null
 }
 
+export type ApiDetails = {
+    provider: string
+    operation: string
+    messageId: string
+    account: string | null
+    template: {
+        id: string
+        variables: unknown
+        rendered: boolean
+    } | null
+    tags: string[]
+    metadata: Record<string, string>
+    batch: {
+        id: string
+        index: number
+        size: number
+    } | null
+    options: Record<string, unknown>
+}
+
 export type MessageDetail = Omit<MessageSummary, 'attachments'> & {
+    api: ApiDetails | null
     helo: string
     isBaseline: boolean
     calendar: CalendarInfo[]
@@ -364,7 +386,7 @@ export type Recipient = {
 }
 
 export type Faults = {
-    mode: 'off' | 'reject' | 'tempfail' | 'delay'
+    mode: 'off' | 'reject' | 'tempfail' | 'delay' | 'auth'
     probability: number
     delayMs: number
     recipient: string
@@ -528,3 +550,15 @@ export type OutlookFixResult = {
         count: number
     }>
 }
+
+const PROVIDER_NAMES: Record<string, string> = {
+    ses: 'Amazon SES',
+    mailgun: 'Mailgun',
+    postmark: 'Postmark',
+    sendgrid: 'SendGrid',
+    brevo: 'Brevo',
+    ecomail: 'Ecomail',
+}
+
+export const providerName = (channel: string): string => PROVIDER_NAMES[channel]
+    ?? channel.charAt(0).toUpperCase() + channel.slice(1)

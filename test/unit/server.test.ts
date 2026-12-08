@@ -20,6 +20,7 @@ const postroom = createPostroom({
     templateFolders: [`${join(process.cwd(), 'test', 'fixtures', 'templates')}=/home/dev/project/templates`],
     editorUrl: 'phpstorm://open?file={file}&line={line}',
     auth: null,
+    apiKeys: {},
 })
 let smtpPort = 0
 let base = ''
@@ -681,6 +682,7 @@ describe('access protection for a server', () => {
             templateFolders: [],
             editorUrl: 'phpstorm://open?file={file}&line={line}',
             auth: parseCredentials('team:s3cret:with-colon'),
+            apiKeys: {},
         })
 
         await guarded.start()

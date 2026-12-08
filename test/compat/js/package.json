@@ -1,0 +1,14 @@
+{
+    "name": "postroom-compat-js",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "@aws-sdk/client-ses": "*",
+        "@aws-sdk/client-sesv2": "*",
+        "@getbrevo/brevo": "*",
+        "@sendgrid/client": "*",
+        "@sendgrid/mail": "*",
+        "mailgun.js": "*",
+        "postmark": "*"
+    }
+}

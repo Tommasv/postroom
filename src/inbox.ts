@@ -25,9 +25,11 @@ export type Envelope = {
     helo: string
     remoteAddress: string
     source?: string
+    channel?: string
+    meta?: object
 }
 
-export type FaultMode = 'off' | 'reject' | 'tempfail' | 'delay'
+export type FaultMode = 'off' | 'reject' | 'tempfail' | 'delay' | 'auth'
 
 export type Faults = {
     mode: FaultMode
@@ -100,6 +102,8 @@ export const createInbox = (options: InboxOptions) => {
                 ?? await options.resolveSource(envelope.helo, envelope.remoteAddress, projectHeader),
             raw,
             parsed,
+            channel: envelope.channel,
+            meta: envelope.meta,
         })
 
         store.setReport(id, JSON.stringify(reportFor(id, parsed, raw.length)))

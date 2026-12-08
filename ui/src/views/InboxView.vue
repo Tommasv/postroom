@@ -23,6 +23,7 @@ import {
     formatTime,
     importFile,
     parsePerson,
+    providerName,
     scoreTone,
     send,
     sendJson,
@@ -492,6 +493,12 @@ onBeforeUnmount(() => {
                             </span>
                             <span class="item-row">
                                 <span class="snippet">{{ snippet(message) }}</span>
+                                <span
+                                    v-if="message.channel !== 'smtp'" class="via"
+                                    :title="`Sent through the ${providerName(message.channel)} API`"
+                                >
+                                    {{ providerName(message.channel) }}
+                                </span>
                                 <span v-if="project === '' && message.source !== ''" class="source">
                                     {{ message.source }}
                                 </span>
@@ -532,7 +539,10 @@ onBeforeUnmount(() => {
             </div>
         </aside>
         <main class="detail scroll">
-            <MessageDetail v-if="selectedId" :id="selectedId" :key="selectedId" :info="info" @delete="removeSelected" />
+            <MessageDetail
+                v-if="selectedId" :id="selectedId" :key="selectedId" :info="info" @delete="removeSelected"
+                @search="query = $event"
+            />
             <div v-else class="empty-state full">
                 <span class="empty-icon"><MailOpen class="icon" /></span>
                 <h3>No message selected</h3>
@@ -718,6 +728,18 @@ h2 {
 
 .message-item.checked {
     background: var(--accent-soft);
+}
+
+.via {
+    flex-shrink: 0;
+    padding: 0 6px;
+    border-radius: 5px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 18px;
+    white-space: nowrap;
 }
 
 .source {

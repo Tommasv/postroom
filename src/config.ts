@@ -1,4 +1,6 @@
 import { join } from 'node:path'
+import type { ProviderKeys } from './providers/context.js'
+import { parseProviderKeys } from './providers/index.js'
 import { DEFAULT_EDITOR_URL } from './templates.js'
 
 export type Config = {
@@ -16,6 +18,7 @@ export type Config = {
     templateFolders: string[]
     editorUrl: string
     auth: Credentials | null
+    apiKeys: ProviderKeys
 }
 
 export type Credentials = {
@@ -83,5 +86,6 @@ export const loadConfig = (): Config => {
             .filter((entry) => entry !== ''),
         editorUrl: process.env.POSTROOM_EDITOR_URL ?? DEFAULT_EDITOR_URL,
         auth: parseCredentials(process.env.POSTROOM_AUTH),
+        apiKeys: parseProviderKeys(process.env.POSTROOM_API_KEYS),
     }
 }

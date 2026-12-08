@@ -20,6 +20,8 @@ export type StoredMessage = {
     read: boolean
     pinned: boolean
     source: string
+    channel: string
+    meta: string | null
     report: string | null
 }
 
@@ -30,6 +32,8 @@ export type NewMessage = {
     source: string
     raw: Buffer
     parsed: ParsedMessage
+    channel?: string
+    meta?: object
     createdAt?: number
 }
 
@@ -40,6 +44,7 @@ export type MessageFilter = {
     subject?: string
     containing?: string
     source?: string
+    channel?: string
     since?: number
     limit?: number
     offset?: number
@@ -61,11 +66,13 @@ type Row = {
     read: number
     pinned: number
     source: string
+    channel: string
+    meta: string | null
     report: string | null
 }
 
 const COLUMNS = 'id, created_at, envelope_from, envelope_to, helo, subject, snippet, from_text, to_text, size, '
-    + 'has_html, attachment_count, read, pinned, source, report'
+    + 'has_html, attachment_count, read, pinned, source, channel, meta, report'
 
 const toMessage = (row: Row): StoredMessage => ({
     id: row.id,
@@ -83,6 +90,8 @@ const toMessage = (row: Row): StoredMessage => ({
     read: row.read === 1,
     pinned: row.pinned === 1,
     source: row.source,
+    channel: row.channel,
+    meta: row.meta,
     report: row.report,
 })
 
@@ -107,6 +116,8 @@ type ParsedQuery = {
     to: string[]
     subject: string[]
     source: string[]
+    channel: string[]
+    batch: string[]
     hasAttachment: boolean
     unread: boolean
     pinned: boolean
@@ -119,6 +130,8 @@ export const parseSearchQuery = (query: string): ParsedQuery => {
         to: [],
         subject: [],
         source: [],
+        channel: [],
+        batch: [],
         hasAttachment: false,
         unread: false,
         pinned: false,
@@ -147,6 +160,12 @@ export const parseSearchQuery = (query: string): ParsedQuery => {
                 break
             case 'project':
                 result.source.push(value)
+                break
+            case 'via':
+                result.channel.push(value.toLowerCase())
+                break
+            case 'batch':
+                result.batch.push(value)
                 break
             case 'has':
                 result.hasAttachment = result.hasAttachment || value.toLowerCase().startsWith('attachment')
@@ -216,6 +235,8 @@ export const createStore = (path: string) => {
         snippet: 'snippet TEXT NOT NULL DEFAULT \'\'',
         pinned: 'pinned INTEGER NOT NULL DEFAULT 0',
         source: 'source TEXT NOT NULL DEFAULT \'\'',
+        channel: 'channel TEXT NOT NULL DEFAULT \'smtp\'',
+        meta: 'meta TEXT',
     }
 
     for (const [name, definition] of Object.entries(added)) {
@@ -225,10 +246,10 @@ export const createStore = (path: string) => {
     }
 
     const insertMessage = db.prepare(`
-        INSERT INTO messages (id, created_at, envelope_from, envelope_to, helo, source, subject, snippet, from_text,
-            to_text, size, has_html, attachment_count, raw)
-        VALUES (@id, @createdAt, @envelopeFrom, @envelopeTo, @helo, @source, @subject, @snippet, @fromText, @toText,
-            @size, @hasHtml, @attachmentCount, @raw)
+        INSERT INTO messages (id, created_at, envelope_from, envelope_to, helo, source, channel, meta, subject, snippet,
+            from_text, to_text, size, has_html, attachment_count, raw)
+        VALUES (@id, @createdAt, @envelopeFrom, @envelopeTo, @helo, @source, @channel, @meta, @subject, @snippet,
+            @fromText, @toText, @size, @hasHtml, @attachmentCount, @raw)
     `)
     const insertFts = db.prepare('INSERT INTO messages_fts (id, subject, addresses, body) VALUES (?, ?, ?, ?)')
     const selectById = db.prepare(`SELECT ${COLUMNS} FROM messages WHERE id = ?`)
@@ -255,6 +276,8 @@ export const createStore = (path: string) => {
             envelopeTo: JSON.stringify(message.envelopeTo),
             helo: message.helo,
             source: message.source,
+            channel: message.channel ?? 'smtp',
+            meta: message.meta === undefined ? null : JSON.stringify(message.meta),
             subject: parsed.subject,
             snippet: snippetOf(parsed),
             fromText: formatAddresses(parsed.from),
@@ -322,6 +345,19 @@ export const createStore = (path: string) => {
             params.push(value)
         }
 
+        for (const value of [...parsed.channel, ...(filter.channel === undefined ? [] : [filter.channel])]) {
+            where.push(value === 'api' ? 'channel <> \'smtp\'' : 'channel = ?')
+
+            if (value !== 'api') {
+                params.push(value)
+            }
+        }
+
+        for (const value of parsed.batch) {
+            where.push('json_extract(meta, \'$.batch.id\') = ?')
+            params.push(value)
+        }
+
         if (filter.containing !== undefined && filter.containing !== '') {
             where.push('instr(lower(CAST(raw AS TEXT)), ?) > 0')
             params.push(filter.containing.toLowerCase())
@@ -373,6 +409,9 @@ export const createStore = (path: string) => {
         setSetting: (key: string, value: string) => {
             db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) '
                 + 'ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(key, value)
+        },
+        deleteSetting: (key: string) => {
+            db.prepare('DELETE FROM settings WHERE key = ?').run(key)
         },
         allIds: (): string[] => (db.prepare('SELECT id FROM messages').all() as Array<{
             id: string

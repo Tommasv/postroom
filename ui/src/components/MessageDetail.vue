@@ -26,6 +26,7 @@ import {
     copyText,
     formatSize,
     parsePerson,
+    providerName,
     scoreTone,
     send,
     type Address,
@@ -33,6 +34,7 @@ import {
     type MessageDetail,
     type Report,
 } from '../api'
+import ApiCard from './ApiCard.vue'
 import AvatarBadge from './AvatarBadge.vue'
 import CompatibilityTab from './CompatibilityTab.vue'
 import PreviewTab from './PreviewTab.vue'
@@ -49,6 +51,7 @@ const props = defineProps<{
 
 defineEmits<{
     delete: []
+    search: [query: string]
 }>()
 
 type Tab = 'preview' | 'compatibility' | 'compare' | 'links' | 'html' | 'text' | 'headers' | 'raw' | 'attachments'
@@ -275,8 +278,14 @@ onMounted(async () => {
                 </template>
                 <dt>Message-ID</dt>
                 <dd class="mono">{{ message.messageId ?? '—' }}</dd>
-                <dt>HELO</dt>
-                <dd class="mono">{{ message.helo || '—' }}</dd>
+                <template v-if="message.api">
+                    <dt>Received via</dt>
+                    <dd>{{ providerName(message.api.provider) }} API</dd>
+                </template>
+                <template v-else>
+                    <dt>HELO</dt>
+                    <dd class="mono">{{ message.helo || '—' }}</dd>
+                </template>
                 <dt>Size</dt>
                 <dd>{{ formatSize(message.size) }}</dd>
             </dl>
@@ -344,6 +353,10 @@ onMounted(async () => {
                 <Flag class="icon-sm" />No regression against the baseline for this subject.
                 <button class="link" @click="openBaselineComparison">Compare</button>
             </div>
+            <ApiCard
+                v-if="message.api && (tab === 'preview' || tab === 'text')" :api="message.api"
+                @search="$emit('search', $event)"
+            />
             <CalendarCard
                 v-if="(tab === 'preview' || tab === 'text') && hasEvents"
                 :calendars="message.calendar"
