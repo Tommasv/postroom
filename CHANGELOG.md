@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Provider APIs: the official SDKs of Amazon SES (v1 and v2), Mailgun, Postmark, SendGrid, Brevo and Ecomail can
+  send to Postroom. Each API answers like the provider, the message lands in the inbox with all checks, and the
+  detail shows the API, the returned message ID, template and variables, tags, metadata and the batch. SES requests
+  are verified with SigV4 when `POSTROOM_API_KEYS` lists the key. Search with `via:` and `batch:`.
+- Fault simulation covers the provider APIs in each provider's error format and adds an invalid key mode (`535`
+  over SMTP).
+
 ## 0.3.0
 
 - Fix for Outlook: turns the Outlook for Windows findings it can fix safely into Outlook-only markup (tables in

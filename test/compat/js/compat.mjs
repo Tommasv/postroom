@@ -822,12 +822,44 @@ const brevoTests = async () => {
     })
 }
 
+const ecomailTests = async () => {
+    const to = address('ecomail-fetch')
+    const response = await fetch(`${base}/transactional/send-message`, {
+        method: 'POST',
+        headers: {
+            key: 'ecomail-example',
+            'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+            message: {
+                subject: 'Objednávka *|order|*',
+                from_name: 'Shop',
+                from_email: 'shop@example.test',
+                html: '<p>*|order|*</p>',
+                to: [{
+                    email: to,
+                }],
+                global_merge_vars: [{
+                    name: 'order',
+                    content: '1001',
+                }],
+            },
+        }),
+    })
+    const body = await response.json()
+    const message = await received(to)
+
+    check(response.status === 200 && body.results.total_accepted_recipients === 1
+        && message?.subject === 'Objednávka 1001', 'Ecomail without a library (fetch) is stored', body)
+}
+
 const suites = {
     ses,
     mailgun,
     postmark: postmarkTests,
     sendgrid: sendgridTests,
     brevo: brevoTests,
+    ecomail: ecomailTests,
 }
 
 for (const [name, suite] of Object.entries(suites)) {

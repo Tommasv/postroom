@@ -1,7 +1,8 @@
 # Postroom
 
-A local SMTP inbox for development. Your app sends mail to Postroom instead of real recipients; Postroom
-stores it, shows it, and tells you how it will fare in Outlook, Gmail, Apple Mail and other clients.
+A local inbox for development. Your app sends mail to Postroom instead of real recipients, over SMTP or through the
+HTTP API of Amazon SES, Mailgun, Postmark, SendGrid, Brevo or Ecomail; Postroom stores it, shows it, and tells you
+how it will fare in Outlook, Gmail, Apple Mail and other clients.
 
 It is a drop-in replacement for MailHog: same ports, same relaxed SMTP behaviour and the MailHog v1/v2 HTTP API that
 existing tests use.
@@ -52,8 +53,11 @@ docker compose run --rm dev npm run sample -- host.docker.internal:1025
 - **Compare versions**: send the email again after a change and compare it with the earlier one: score change, new
   or fixed risky features, side-by-side previews and a line diff of the HTML and text.
 - **Links & codes**: every link and one-time code in a message, ready to copy, and the same data in the API for tests.
-- **SMTP fault simulation**: answer `451` (try again later), `550` (rejected) or accept slowly, for all recipients
-  or only matching ones, with a probability, to test retries, bounces and timeouts.
+- **Provider APIs**: the official SDKs of Amazon SES, Mailgun, Postmark, SendGrid, Brevo and Ecomail can send to
+  Postroom; templates, tags, metadata and batches show in the message (see [Provider APIs](#provider-apis)).
+- **Fault simulation**: answer with an invalid key error, a rate limit (`451` over SMTP), a rejected recipient
+  (`550`) or accept slowly, over SMTP and in each provider API's own error format, for all recipients or only
+  matching ones, with a probability, to test retries, bounces and timeouts.
 - **Compatibility score** per client and overall (share of the email's HTML and CSS features each client supports).
 - **Client checks**: for each client a list of HTML and CSS features it does not (or only partly) support, each with
   the line in the HTML source, the caniemail notes and a suggested fix. Switch to "By feature" for a support matrix.
@@ -146,6 +150,148 @@ There are two different things here, and the UI keeps them apart.
   for classic Outlook for Windows, which renders with the Word engine; nothing short of the real client shows that
   faithfully.
 
+## Provider APIs
+
+Apps that send mail through a provider's HTTP API instead of SMTP can point the provider's official SDK at Postroom.
+Postroom answers the way the provider does (status code, message ID, error format), stores the message in the same
+inbox with all checks, and marks which API it came through. It never forwards anything to the provider.
+
+All APIs live on the web port, so the address is the same for every provider: `http://localhost:8025` on your
+machine, `http://postroom:8025` from another container on the same Docker network. Any key is accepted unless you
+list keys in `POSTROOM_API_KEYS` (see [Configuration](#configuration)); `POSTROOM_AUTH` does not apply to these
+endpoints, they check the provider's own key instead.
+
+What the message detail shows on top of a normal email: the API and operation, the message ID the app got back, the
+provider template and its variables, tags, metadata (custom variables and arguments), sending options and, for one
+request that sends to many recipients, its place in the batch with a link to the whole batch. Search with
+`via:ses`, `via:mailgun`, … (`via:api` for all of them, `via:smtp` for the rest) and `batch:<id>`.
+
+Templates stored at the provider are not available to Postroom: such a message has no body and the detail shows the
+template name and variables. Templates that come with the request are filled in: SES inline templates and templates
+created through the SES API (`CreateTemplate`, `CreateEmailTemplate`), Brevo `{{params.x}}`, Mailgun
+`%recipient.x%`, SendGrid substitutions and Ecomail `*|x|*` merge tags (simple variables, no conditions or loops).
+
+### Amazon SES (v1 and v2)
+
+| | |
+|---|---|
+| Endpoint | `endpoint` option of the SDK client: `http://localhost:8025` |
+| Key | Any access key and secret. With `POSTROOM_API_KEYS=ses=ACCESS_KEY_ID:SECRET` every request is checked with SigV4 and a wrong secret fails with `SignatureDoesNotMatch` like AWS |
+| Supported | v1 `SendEmail`, `SendRawEmail`, `SendTemplatedEmail`, `SendBulkTemplatedEmail`, `CreateTemplate`, `UpdateTemplate`, `DeleteTemplate`; v2 `SendEmail` (simple, raw and template content, attachments), `SendBulkEmail`, `CreateEmailTemplate`, `UpdateEmailTemplate`, `DeleteEmailTemplate` |
+
+```php
+$ses = new Aws\SesV2\SesV2Client([
+    'region' => 'eu-central-1',
+    'endpoint' => 'http://postroom:8025',
+    'credentials' => ['key' => 'local', 'secret' => 'local'],
+]);
+```
+
+```js
+const ses = new SESv2Client({
+    region: 'eu-central-1',
+    endpoint: 'http://postroom:8025',
+    credentials: { accessKeyId: 'local', secretAccessKey: 'local' },
+})
+```
+
+Raw messages are stored exactly as sent. Configuration set and tags are shown in the detail.
+
+### Mailgun
+
+| | |
+|---|---|
+| Endpoint | API base URL `http://localhost:8025` (instead of `https://api.mailgun.net` or the EU one) |
+| Key | Any API key, or one of `POSTROOM_API_KEYS=mailgun=key-…` |
+| Supported | `POST /v3/{domain}/messages` (attachments, inline images, `o:tag`, `v:` variables, `h:` headers, `template` with `t:variables`, batch sending with `recipient-variables`) and `POST /v3/{domain}/messages.mime` |
+
+```php
+$mailgun = Mailgun\Mailgun::create('key-local', 'http://postroom:8025');
+```
+
+```js
+const mailgun = new Mailgun(FormData).client({ username: 'api', key: 'key-local', url: 'http://postroom:8025' })
+```
+
+### Postmark
+
+| | |
+|---|---|
+| Endpoint | `http://localhost:8025` instead of `https://api.postmarkapp.com` |
+| Key | Any server token, or one of `POSTROOM_API_KEYS=postmark=…` |
+| Supported | `/email`, `/email/withTemplate`, `/email/batch`, `/email/batchWithTemplates` (tag, metadata, headers, attachments, message stream) |
+
+```php
+Postmark\PostmarkClient::$BASE_URL = 'http://postroom:8025';
+$postmark = new Postmark\PostmarkClient('server-token');
+```
+
+```js
+const postmark = new ServerClient('server-token', { useHttps: false, requestHost: 'postroom:8025' })
+```
+
+### SendGrid
+
+| | |
+|---|---|
+| Endpoint | `http://localhost:8025` instead of `https://api.sendgrid.com` |
+| Key | Any API key, or one of `POSTROOM_API_KEYS=sendgrid=SG.…` |
+| Supported | `POST /v3/mail/send`: every personalization becomes its own message (one batch), categories, custom args, dynamic template data, attachments, sandbox mode |
+
+```php
+$sendgrid = new SendGrid('SG.local', ['host' => 'http://postroom:8025']);
+```
+
+```js
+client.setApiKey('SG.local')
+client.setDefaultRequest('baseUrl', 'http://postroom:8025')
+sgMail.setClient(client) // client from @sendgrid/client, sgMail from @sendgrid/mail
+```
+
+### Brevo
+
+| | |
+|---|---|
+| Endpoint | `http://localhost:8025/v3` instead of `https://api.brevo.com/v3` |
+| Key | Any `api-key`, or one of `POSTROOM_API_KEYS=brevo=xkeysib-…` |
+| Supported | `POST /v3/smtp/email`: params, tags, headers, attachments (an attachment given by URL is not downloaded, the URL is stored instead), `templateId`, `messageVersions` as a batch |
+
+```php
+$brevo = new Brevo\Brevo(apiKey: 'xkeysib-local', options: ['baseUrl' => 'http://postroom:8025/v3']);
+```
+
+```js
+const brevo = new BrevoClient({ apiKey: 'xkeysib-local', baseUrl: 'http://postroom:8025/v3' })
+```
+
+### Ecomail
+
+| | |
+|---|---|
+| Endpoint | `http://localhost:8025` instead of `https://api2.ecomailapp.cz` |
+| Key | Any `key`, or one of `POSTROOM_API_KEYS=ecomail=…` |
+| Supported | `POST /transactional/send-message` and `/transactional/send-template` (merge tags, cc and bcc, attachments, options) |
+
+```php
+$ecomail = new Ecomail('local-key', Ecomail::JSONArray, 'http://postroom:8025');
+```
+
+Ecomail has no official JavaScript library; call the same endpoint with `fetch` and the `key` header.
+
+### Testing failures
+
+The **Faults** menu (or `PUT /api/faults`) makes every API answer with the provider's own error, so the SDK throws
+the exception your app has to handle:
+
+| Mode | SES v1 / v2 | Mailgun | Postmark | SendGrid | Brevo | Ecomail | SMTP |
+|---|---|---|---|---|---|---|---|
+| `auth` (invalid key) | `InvalidClientTokenId` / `UnrecognizedClientException` 403 | 401 | 401, code 10 | 401 | 401 `unauthorized` | 401 | 535 |
+| `tempfail` (rate limit) | `Throttling` / `TooManyRequestsException` | 429 | 429 | 429 | 429 | 429 | 451 |
+| `reject` (rejected recipient) | `MessageRejected` | 400 | 422, code 406 | 400 | 400 | `total_rejected_recipients` | 550 |
+| `delay` | accepted after the delay | | | | | | |
+
+In bulk requests (SES bulk, Postmark batch) a rejected recipient is reported per entry, as the provider does.
+
 ## API for tests
 
 Wait for a message instead of sleeping:
@@ -156,9 +302,9 @@ curl "http://localhost:8025/api/messages/wait?to=user@example.test&timeout=10000
 
 | Method and path | Description |
 |---|---|
-| `GET /api/messages?query=&from=&to=&subject=&since=&limit=&offset=` | List and search |
+| `GET /api/messages?query=&from=&to=&subject=&channel=&since=&limit=&offset=` | List and search (`channel`: `smtp`, `api` or a provider) |
 | `GET /api/messages/wait?…&timeout=ms` | First matching message, waiting up to `timeout`; `408` if none arrives |
-| `GET /api/messages/:id` | Parsed message (headers, HTML, text, attachments) |
+| `GET /api/messages/:id` | Parsed message (headers, HTML, text, attachments, `api` details for provider API messages) |
 | `GET /api/messages/:id/raw` | Original `.eml` |
 | `GET /api/messages/:id/report` | Client checks as JSON |
 | `GET /api/messages/:id/preview?client=&dark=1&images=none\|local\|all` | Approximate preview HTML |
@@ -182,7 +328,7 @@ curl "http://localhost:8025/api/messages/wait?to=user@example.test&timeout=10000
 | `GET /api/seznam/test.eml`, `POST /api/seznam/test/import` | Download the Seznam Email test email, or add it to the inbox |
 | `PUT /api/seznam/profile`, `DELETE /api/seznam/profile` | Store (`{"testedAt": "2026-12-06", "results": {"css-at-media": "y"}}`, `y`/`a`/`n`) or delete the profile; rechecks all messages |
 | `GET /api/seznam/profile.json` | Export the profile |
-| `GET /api/faults`, `PUT /api/faults` | SMTP fault simulation: `{"mode": "off\|reject\|tempfail\|delay", ...}` |
+| `GET /api/faults`, `PUT /api/faults` | Fault simulation: `{"mode": "off\|auth\|reject\|tempfail\|delay", ...}` |
 | `GET /api/events` | Server-sent events: `created`, `deleted`, `updated`, `faults` |
 | `GET /api/info`, `GET /api/health` | Metadata and health |
 
@@ -258,6 +404,7 @@ $inbox->clear('my-project');
 
 | Variable | Default | Description |
 |---|---|---|
+| `POSTROOM_API_KEYS` | | Keys the provider APIs accept, comma-separated `provider=key`, e.g. `ses=AKIA…:secret,postmark=token`; a provider can be listed more than once. Providers not listed accept any key |
 | `POSTROOM_AUTH` | | `user:password`: the web UI and API ask for these HTTP Basic credentials (see [Running on a server](#running-on-a-server)) |
 | `POSTROOM_DATA_DIR` | `/app/data` | SQLite location; `:memory:` keeps nothing on disk |
 | `POSTROOM_MAX_MESSAGES` | `1000` | Oldest messages beyond this are deleted (pinned ones stay) |
@@ -286,7 +433,8 @@ Postroom is meant for development and test environments: it never delivers anyth
 open it every message it received. On a shared or public server:
 
 - Set `POSTROOM_AUTH=user:password`. The web UI and every API endpoint, the MailHog-compatible ones included, then
-  ask for these HTTP Basic credentials; only `/api/health` stays open for health checks. Put HTTPS in front of it
+  ask for these HTTP Basic credentials; only `/api/health` and the provider APIs stay open. Set
+  `POSTROOM_API_KEYS` to make the provider APIs accept only your keys. Put HTTPS in front of it
   (any reverse proxy) so the password does not travel in clear text.
 - Tools take the credentials in the URL: `new PostroomClient('https://user:password@mail.example.dev')` in PHP and
   `postroom watch … --url https://user:password@mail.example.dev`.
@@ -313,7 +461,13 @@ docker compose run --rm dev                    # lint, typecheck, unit tests, bu
 docker compose --profile test run --rm e2e     # end-to-end tests against an isolated container without internet
 docker compose --profile test run --rm e2e-php # the PHP test helper against the same container
 docker compose --profile test down
+docker compose --profile compat run --rm compat-js  # official JavaScript SDKs of the mail providers
+docker compose --profile compat run --rm compat-php # official PHP SDKs of the mail providers
+docker compose --profile compat down
 ```
+
+The compatibility suites install the latest official SDKs when the image is built and then run on the same
+internal network, so the SDKs cannot reach the real providers.
 
 The end-to-end tests run Postroom on an internal Docker network without a default route, so they also prove that
 it works fully offline. ESLint forbids outbound network clients in `src/`.
