@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `POSTROOM_TLS_HOSTS` adds names to the HTTPS certificate served to clients that send no host name (SNI). The
+  default certificate no longer carries a container name from a particular setup.
+
 ## 0.4.0
 
 - Provider APIs: the official SDKs of Amazon SES (v1 and v2), Mailgun, Postmark, SendGrid, Brevo and Ecomail can

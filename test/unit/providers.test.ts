@@ -23,6 +23,7 @@ const create = (auth: string | undefined, keys: string) => createPostroom({
     auth: parseCredentials(auth),
     apiKeys: parseProviderKeys(keys),
     tlsPort: null,
+    tlsHosts: [],
 })
 
 const postroom = create('team:s3cret', 'postmark=pm-token,mailgun=key-1,mailgun=key-2')

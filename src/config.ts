@@ -20,6 +20,7 @@ export type Config = {
     auth: Credentials | null
     apiKeys: ProviderKeys
     tlsPort: number | null
+    tlsHosts: string[]
 }
 
 export type Credentials = {
@@ -91,5 +92,6 @@ export const loadConfig = (): Config => {
         tlsPort: process.env.POSTROOM_TLS_LISTEN_PORT === 'off'
             ? null
             : numberFromEnv('POSTROOM_TLS_LISTEN_PORT', 443),
+        tlsHosts: parseHostList(process.env.POSTROOM_TLS_HOSTS),
     }
 }

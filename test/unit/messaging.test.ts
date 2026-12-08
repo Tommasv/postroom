@@ -1,5 +1,6 @@
 import { createCipheriv, createECDH, createSign, generateKeyPairSync, hkdfSync, randomBytes } from 'node:crypto'
 import { connect } from 'node:http2'
+import { request } from 'node:https'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createPostroom } from '../../src/app.js'
@@ -22,6 +23,7 @@ const postroom = createPostroom({
     auth: parseCredentials('team:s3cret'),
     apiKeys: {},
     tlsPort: 0,
+    tlsHosts: ['relay.example.test'],
 })
 const team = {
     authorization: `Basic ${Buffer.from('team:s3cret').toString('base64')}`,
@@ -491,6 +493,33 @@ describe('push providers', () => {
         })
     })
 
+    it('serves the extra POSTROOM_TLS_HOSTS names to clients that send no server name', async () => {
+        const ca = (await inject({
+            url: '/api/ca.pem',
+            headers: team,
+        })).body
+        const get = (host: string) => new Promise<string>((resolve) => {
+            request({
+                host,
+                port: tlsPort,
+                path: '/',
+                ca,
+                servername: '',
+                lookup: (_hostname, _options, callback) => callback(null, [{
+                    address: '127.0.0.1',
+                    family: 4,
+                }]),
+            }, (response) => {
+                response.resume()
+                resolve(String(response.statusCode))
+            }).on('error', (error: NodeJS.ErrnoException) => resolve(error.code ?? error.message)).end()
+        })
+
+        expect(await get('relay.example.test')).toMatch(/^\d{3}$/)
+        expect(await get('postroom')).toMatch(/^\d{3}$/)
+        expect(await get('other.example.test')).toBe('ERR_TLS_CERT_ALTNAME_INVALID')
+    })
+
     it('accepts APNs over HTTP/2 without a content type on the HTTPS port with the local CA', async () => {
         const ca = (await inject({
             url: '/api/ca.pem',
@@ -591,12 +620,12 @@ describe('push providers', () => {
             url: '/api/webpush/subscriptions',
             headers: {
                 ...team,
-                host: 'dep--postroom:8025',
+                host: 'postroom:8025',
             },
             payload: {
                 label: 'Chrome on laptop',
                 applicationServerKey: vapidHeader('x', keys).publicKey,
-                base: 'http://dep--postroom:8025',
+                base: 'http://postroom:8025',
             },
         })).json() as {
             id: string
@@ -609,13 +638,13 @@ describe('push providers', () => {
             }
         }
 
-        expect(created.subscription.endpoint).toBe(`http://dep--postroom:8025/push/${created.id}`)
+        expect(created.subscription.endpoint).toBe(`http://postroom:8025/push/${created.id}`)
 
         const push = (authorization: string, body: Buffer) => inject({
             method: 'POST',
             url: `/push/${created.id}`,
             headers: {
-                host: 'dep--postroom:8025',
+                host: 'postroom:8025',
                 ttl: '60',
                 'content-encoding': 'aes128gcm',
                 'content-type': 'application/octet-stream',
@@ -628,12 +657,12 @@ describe('push providers', () => {
                 title: 'Web',
                 body: 'Decrypted',
             }))
-        const sent = await push(vapidHeader('http://dep--postroom:8025', keys).authorization, body)
-        const otherKey = await push(vapidHeader('http://dep--postroom:8025').authorization, body)
+        const sent = await push(vapidHeader('http://postroom:8025', keys).authorization, body)
+        const otherKey = await push(vapidHeader('http://postroom:8025').authorization, body)
         const wrongAudience = await push(vapidHeader('https://example.test', keys).authorization, body)
 
         expect(sent.statusCode).toBe(201)
-        expect(sent.headers.location).toMatch(/^http:\/\/dep--postroom:8025\/push\/messages\//)
+        expect(sent.headers.location).toMatch(/^http:\/\/postroom:8025\/push\/messages\//)
         expect(otherKey.statusCode).toBe(403)
         expect(wrongAudience.statusCode).toBe(403)
         expect(await detailFor('Chrome on laptop')).toMatchObject({
@@ -653,7 +682,7 @@ describe('push providers', () => {
             url: `/api/webpush/subscriptions/${created.id}`,
             headers: team,
         })
-        const unknown = await push(vapidHeader('http://dep--postroom:8025', keys).authorization, body)
+        const unknown = await push(vapidHeader('http://postroom:8025', keys).authorization, body)
 
         expect(deleted.statusCode).toBe(204)
         expect(unknown.statusCode).toBe(404)

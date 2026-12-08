@@ -22,6 +22,7 @@ const postroom = createPostroom({
     auth: null,
     apiKeys: {},
     tlsPort: null,
+    tlsHosts: [],
 })
 let smtpPort = 0
 let base = ''
@@ -685,6 +686,7 @@ describe('access protection for a server', () => {
             auth: parseCredentials('team:s3cret:with-colon'),
             apiKeys: {},
             tlsPort: null,
+            tlsHosts: [],
         })
 
         await guarded.start()

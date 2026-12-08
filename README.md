@@ -335,6 +335,10 @@ every host name). Node reads it from `NODE_EXTRA_CA_CERTS`; for PHP and most oth
 start and kept in the data folder. Only use these aliases on a development network: everything the app sends to
 those hosts ends up in Postroom.
 
+A client that sends the host name (SNI) gets a certificate for exactly that name. A client that sends none, for
+example one that connects by IP address, gets a certificate for `postroom`, `localhost`, `127.0.0.1` and `::1`; add
+the name your apps use for the container with `POSTROOM_TLS_HOSTS`, e.g. `POSTROOM_TLS_HOSTS=mail.example.test`.
+
 | Service | How to reach Postroom | Supported |
 |---|---|---|
 | Twilio | HTTPS interception of `api.twilio.com` | `POST /2010-04-01/Accounts/{sid}/Messages.json`: body, media URLs, messaging service, content templates (`ContentSid`, `ContentVariables`) |
@@ -506,6 +510,7 @@ $inbox->clear('my-project');
 | `POSTROOM_LISTEN_HOST` | `0.0.0.0` | Address both servers listen on inside the container |
 | `POSTROOM_SMTP_LISTEN_PORT`, `POSTROOM_HTTP_LISTEN_PORT` | `1025`, `8025` | Ports inside the container |
 | `POSTROOM_TLS_LISTEN_PORT` | `443` | HTTPS port for [SMS and push interception](#sms-and-push-notifications) inside the container; `off` turns it off |
+| `POSTROOM_TLS_HOSTS` | | Extra comma-separated names in the HTTPS certificate for clients that send no host name (SNI), e.g. the container name your apps use |
 | `POSTROOM_PUBLISHED_SMTP_PORT` | the SMTP listen port | SMTP port shown in the UI when you publish it on another port |
 | `POSTROOM_SMTP_PORT`, `POSTROOM_HTTP_PORT` | `1025`, `8025` | Published ports in `compose.yaml` |
 | `POSTROOM_TEMPLATE_FOLDERS` | | Comma-separated template folders for "Find in template", `path` or `container-path=host-path` |

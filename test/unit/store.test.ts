@@ -24,13 +24,13 @@ const add = async (store: ReturnType<typeof createStore>, subject: string, to: s
 
 describe('parseSearchQuery', () => {
     it('splits operators from free text', () => {
-        expect(parseSearchQuery('to:anna@x.test subject:"Reset password" project:cne via:SES batch:b-1 has:attachment '
+        expect(parseSearchQuery('to:anna@x.test subject:"Reset password" project:blog via:SES batch:b-1 has:attachment '
             + 'is:pinned hello').valueOf()).toEqual({
             text: 'hello',
             from: [],
             to: ['anna@x.test'],
             subject: ['Reset password'],
-            source: ['cne'],
+            source: ['blog'],
             channel: ['ses'],
             batch: ['b-1'],
             hasAttachment: true,
@@ -91,20 +91,20 @@ describe('projects and pinning', () => {
     it('filters and clears by project and keeps pinned messages', async () => {
         const store = createStore(':memory:')
         const now = 10_000_000
-        const pinned = await add(store, 'pinned', 'cne@example.test', 'x', now - 5000)
+        const pinned = await add(store, 'pinned', 'blog@example.test', 'x', now - 5000)
 
         await add(store, 'other', 'shop@example.test', 'x', now - 20)
-        await add(store, 'mine', 'cne@example.test', 'x', now - 10)
+        await add(store, 'mine', 'blog@example.test', 'x', now - 10)
         store.setPinned(pinned, true)
 
-        expect(store.sources().map((source) => [source.source, source.count])).toEqual([['cne', 2], ['shop', 1]])
+        expect(store.sources().map((source) => [source.source, source.count])).toEqual([['blog', 2], ['shop', 1]])
         expect(store.list({
-            query: 'project:cne is:pinned',
+            query: 'project:blog is:pinned',
         }).messages.map((message) => message.subject)).toEqual(['pinned'])
         expect(store.prune(1, 1000, now)).toHaveLength(1)
         expect(store.get(pinned)?.pinned).toBe(true)
         expect(store.clear({
-            source: 'cne',
+            source: 'blog',
             keepPinned: true,
         })).toHaveLength(1)
         expect(store.list().messages.map((message) => message.subject)).toEqual(['pinned'])

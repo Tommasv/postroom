@@ -3,7 +3,7 @@ import { createSecureContext, type SecureContext } from 'node:tls'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { issueLeaf, type Authority } from './certificates.js'
 
-export const DEFAULT_HOSTS = ['postroom', 'dep--postroom', 'localhost', '127.0.0.1', '::1']
+export const DEFAULT_HOSTS = ['postroom', 'localhost', '127.0.0.1', '::1']
 
 export const INTERCEPTED_HOSTS = [
     'fcm.googleapis.com',
@@ -21,7 +21,8 @@ export const INTERCEPTED_HOSTS = [
 
 const validHostname = (name: string): boolean => /^[a-z0-9.-]{1,253}$/i.test(name) && ! name.startsWith('.')
 
-export const createTlsApp = (authority: Authority, bodyLimit: number): FastifyInstance => {
+export const createTlsApp = (authority: Authority, bodyLimit: number, extraHosts: string[]): FastifyInstance => {
+    const fallbackHosts = [...new Set([...DEFAULT_HOSTS, ...extraHosts])]
     const contexts = new Map<string, SecureContext>()
     const contextFor = (hosts: string[]): SecureContext => {
         const key = hosts.join(',')
@@ -43,7 +44,7 @@ export const createTlsApp = (authority: Authority, bodyLimit: number): FastifyIn
         return context
     }
 
-    const fallback = issueLeaf(authority, DEFAULT_HOSTS)
+    const fallback = issueLeaf(authority, fallbackHosts)
 
     const app = Fastify({
         logger: false,
@@ -59,7 +60,7 @@ export const createTlsApp = (authority: Authority, bodyLimit: number): FastifyIn
                 const name = servername.toLowerCase()
 
                 try {
-                    callback(null, validHostname(name) ? contextFor([name]) : contextFor(DEFAULT_HOSTS))
+                    callback(null, validHostname(name) ? contextFor([name]) : contextFor(fallbackHosts))
                 } catch (error) {
                     callback(error as Error)
                 }

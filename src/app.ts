@@ -63,7 +63,7 @@ export const createPostroom = (config: Config) => {
         authorityPem: authority.pem,
         tlsPort: config.tlsPort,
     })
-    const tls = config.tlsPort === null ? null : createTlsApp(authority, config.maxMessageSize)
+    const tls = config.tlsPort === null ? null : createTlsApp(authority, config.maxMessageSize, config.tlsHosts)
 
     if (tls !== null) {
         registerProviders(tls, inbox, {
