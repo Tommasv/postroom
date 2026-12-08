@@ -21,6 +21,7 @@ const postroom = createPostroom({
     editorUrl: 'phpstorm://open?file={file}&line={line}',
     auth: null,
     apiKeys: {},
+    tlsPort: null,
 })
 let smtpPort = 0
 let base = ''
@@ -683,6 +684,7 @@ describe('access protection for a server', () => {
             editorUrl: 'phpstorm://open?file={file}&line={line}',
             auth: parseCredentials('team:s3cret:with-colon'),
             apiKeys: {},
+            tlsPort: null,
         })
 
         await guarded.start()

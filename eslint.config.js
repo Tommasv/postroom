@@ -141,7 +141,7 @@ export default tseslint.config(
         },
     },
     {
-        files: ['src/smtp/source.ts'],
+        files: ['src/smtp/source.ts', 'src/providers/tls.ts'],
         rules: {
             'no-restricted-imports': 'off',
         },

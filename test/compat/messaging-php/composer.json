@@ -1,0 +1,26 @@
+{
+    "name": "postroom/compat-messaging-php",
+    "description": "PHP SDKs of SMS and push providers, used to check Postroom's API compatibility",
+    "type": "project",
+    "require": {
+        "aws/aws-sdk-php": "*",
+        "digitalcz/gosms": "*",
+        "edamov/pushok": "*",
+        "google/apiclient": "*",
+        "guzzlehttp/guzzle": "*",
+        "minishlink/web-push": "*",
+        "twilio/sdk": "*",
+        "vonage/client": "*"
+    },
+    "scripts": {
+        "pre-autoload-dump": "Google\\Task\\Composer::cleanup"
+    },
+    "extra": {
+        "google/apiclient-services": ["FirebaseCloudMessaging"]
+    },
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": true
+        }
+    }
+}

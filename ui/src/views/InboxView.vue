@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import {
+    BellRing,
     Check,
     ChevronDown,
     FileUp,
     Inbox,
     Mail,
     MailOpen,
+    MessageSquareText,
     Minus,
     Paperclip,
     Pin,
@@ -34,7 +36,9 @@ import {
 } from '../api'
 import AvatarBadge from '../components/AvatarBadge.vue'
 import MessageDetail from '../components/MessageDetail.vue'
+import TextMessageDetail from '../components/TextMessageDetail.vue'
 import { onInboxEvent } from '../events'
+import { KIND_NAMES, type MessageKind } from '../messaging'
 
 const props = defineProps<{
     info: Info | null
@@ -47,6 +51,8 @@ const router = useRouter()
 const query = ref('')
 const filter = ref<Filter>('all')
 const project = ref(window.localStorage.getItem('postroom.project') ?? '')
+const kind = ref<MessageKind | ''>('')
+const selectedKind = ref<MessageKind | null>(null)
 const sources = ref<Source[]>([])
 const recipient = ref('')
 const recipients = ref<Recipient[]>([])
@@ -78,6 +84,7 @@ const load = async () => {
             query: `${FILTER_QUERY[filter.value]} ${query.value}`.trim(),
             source: project.value,
             to: recipient.value,
+            kind: kind.value,
             limit: '300',
         })
         const [result, sourceList, recipientList] = await Promise.all([api<{
@@ -115,6 +122,11 @@ const sender = (message: MessageSummary) => parsePerson(message.from, message.en
 const snippet = (message: MessageSummary) => message.snippet
     || `To ${message.to || message.envelopeTo.join(', ')}`
 const open = (id: string) => router.push(`/messages/${id}`)
+const KIND_ICONS = {
+    sms: MessageSquareText,
+    push: BellRing,
+}
+const searchLabel = computed(() => kind.value === '' ? 'Search messages' : `Search ${KIND_NAMES[kind.value]}`)
 
 const removeAll = async () => {
     const scope = project.value === '' ? 'all messages' : `all messages from ${project.value}`
@@ -314,7 +326,7 @@ const onKey = (event: KeyboardEvent) => {
     }
 }
 
-watch([query, filter, project, recipient], scheduleLoad)
+watch([query, filter, project, recipient, kind], scheduleLoad)
 
 watch(project, () => {
     recipient.value = ''
@@ -325,12 +337,30 @@ watch(project, (value) => window.localStorage.setItem('postroom.project', value)
 watch(selectedId, async (id) => {
     const message = messages.value.find((candidate) => candidate.id === id)
 
+    if (id === null) {
+        selectedKind.value = null
+    } else if (message === undefined) {
+        selectedKind.value = null
+
+        const kind = await api<MessageSummary>(`/api/messages/${id}`)
+            .then((summary) => summary.kind)
+            .catch(() => 'email' as const)
+
+        if (selectedId.value === id) {
+            selectedKind.value = kind
+        }
+    } else {
+        selectedKind.value = message.kind
+    }
+
     if (message !== undefined && ! message.read) {
         message.read = true
         await send(`/api/messages/${message.id}`, 'PATCH', {
             read: true,
         })
     }
+}, {
+    immediate: true,
 })
 
 onMounted(() => {
@@ -380,10 +410,16 @@ onBeforeUnmount(() => {
                         </button>
                     </span>
                 </div>
-                <div
-                    v-if="sources.length > 1 || project !== '' || recipients.length > 1 || recipient !== ''"
-                    class="scopes"
-                >
+                <div class="scopes">
+                    <div class="select scope">
+                        <select v-model="kind" aria-label="Type">
+                            <option value="">All types</option>
+                            <option value="email">{{ KIND_NAMES.email }}</option>
+                            <option value="sms">{{ KIND_NAMES.sms }}</option>
+                            <option value="push">{{ KIND_NAMES.push }}</option>
+                        </select>
+                        <ChevronDown class="icon-sm chevron" />
+                    </div>
                     <div v-if="sources.length > 1 || project !== ''" class="select scope">
                         <select v-model="project" aria-label="Project">
                             <option value="">All projects</option>
@@ -406,8 +442,8 @@ onBeforeUnmount(() => {
                 <label class="search">
                     <Search class="icon" />
                     <input
-                        ref="searchInput" v-model="query" type="search" placeholder="Search mail"
-                        aria-label="Search mail"
+                        ref="searchInput" v-model="query" type="search" :placeholder="searchLabel"
+                        :aria-label="searchLabel"
                     >
                     <span class="kbd">/</span>
                 </label>
@@ -464,7 +500,15 @@ onBeforeUnmount(() => {
                             ? toggleCheck(message, $event.shiftKey) : open(message.id)"
                     >
                         <span class="avatar-slot">
-                            <AvatarBadge :name="sender(message).name" :seed="sender(message).address" :size="34" />
+                            <span
+                                v-if="message.kind !== 'email'" class="kind-badge" :class="message.kind"
+                                :title="KIND_NAMES[message.kind]"
+                            >
+                                <component :is="KIND_ICONS[message.kind]" class="icon" />
+                            </span>
+                            <AvatarBadge
+                                v-else :name="sender(message).name" :seed="sender(message).address" :size="34"
+                            />
                             <span
                                 class="check-box overlay" :class="{ on: checked.has(message.id) }" role="checkbox"
                                 :aria-checked="checked.has(message.id)" tabindex="0" title="Select (x)"
@@ -515,15 +559,18 @@ onBeforeUnmount(() => {
                     </button>
                 </li>
             </ul>
-            <div v-else-if="loaded && (query !== '' || filter !== 'all')" class="empty-state">
+            <div v-else-if="loaded && (query !== '' || filter !== 'all' || kind !== '')" class="empty-state">
                 <span class="empty-icon"><Search class="icon" /></span>
                 <h3>No matches</h3>
                 <p>Try <code>to:</code>, <code>from:</code> or <code>subject:</code> in the search.</p>
             </div>
             <div v-else-if="loaded" class="empty-state">
                 <span class="empty-icon"><Inbox class="icon" /></span>
-                <h3>Waiting for mail</h3>
-                <p>Point your app's SMTP at this inbox, or drop an .eml or .html file here to check it.</p>
+                <h3>Waiting for messages</h3>
+                <p>
+                    Point your app's SMTP at this inbox, or drop an .eml or .html file here to check it.
+                    SMS and push notifications arrive through the provider APIs described in the README.
+                </p>
                 <dl class="smtp-help">
                     <dt>Host</dt>
                     <dd class="mono">localhost <span class="faint">or the container name</span></dd>
@@ -539,14 +586,22 @@ onBeforeUnmount(() => {
             </div>
         </aside>
         <main class="detail scroll">
+            <TextMessageDetail
+                v-if="selectedId && selectedKind !== null && selectedKind !== 'email'" :id="selectedId"
+                :key="`text-${selectedId}`" @delete="removeSelected" @search="query = $event"
+            />
             <MessageDetail
-                v-if="selectedId" :id="selectedId" :key="selectedId" :info="info" @delete="removeSelected"
+                v-else-if="selectedId && selectedKind === 'email'" :id="selectedId" :key="selectedId" :info="info"
+                @delete="removeSelected"
                 @search="query = $event"
             />
-            <div v-else class="empty-state full">
+            <div v-else-if="! selectedId" class="empty-state full">
                 <span class="empty-icon"><MailOpen class="icon" /></span>
                 <h3>No message selected</h3>
-                <p>Pick a message to see its preview and how it renders in Outlook, Gmail and Apple Mail.</p>
+                <p>
+                    Pick a message to see how an email renders in mail clients,
+                    or how an SMS or push looks on a phone.
+                </p>
             </div>
         </main>
     </div>
@@ -690,6 +745,29 @@ h2 {
     flex-shrink: 0;
     width: 34px;
     height: 34px;
+}
+
+.kind-badge {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+}
+
+.kind-badge.sms {
+    background: var(--success-soft);
+    color: var(--success-text);
+}
+
+.kind-badge.push {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+
+.kind-badge .icon {
+    width: 17px;
+    height: 17px;
 }
 
 .check-box {

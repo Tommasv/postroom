@@ -4,7 +4,7 @@ import { buildReport, compareWithBaseline, REPORT_VERSION, type Report } from '.
 import { parseMessage, type ParsedMessage } from './mail/parse.js'
 import type { Settings } from './settings.js'
 import type { SourceResolver } from './smtp/source.js'
-import type { MessageFilter, Store, StoredMessage } from './store/store.js'
+import type { MessageFilter, NewTextMessage, Store, StoredMessage } from './store/store.js'
 
 export type InboxEvent = {
     type: 'created'
@@ -116,6 +116,24 @@ export const createInbox = (options: InboxOptions) => {
         return id
     }
 
+    const ingestText = async (message: Omit<NewTextMessage, 'source'>, origin: {
+        remoteAddress: string
+        projectHeader: string | null
+    }): Promise<string> => {
+        const id = store.addText({
+            ...message,
+            source: await options.resolveSource('', origin.remoteAddress, origin.projectHeader),
+        })
+
+        emit({
+            type: 'created',
+            id,
+        })
+        prune()
+
+        return id
+    }
+
     const matches = (message: StoredMessage, filter: MessageFilter): boolean => store.list({
         ...filter,
         since: Math.max(filter.since ?? 0, message.createdAt),
@@ -189,6 +207,7 @@ export const createInbox = (options: InboxOptions) => {
         events,
         emit,
         ingest,
+        ingestText,
         refreshReports,
         reportFor,
         faults: () => faults,

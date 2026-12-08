@@ -2,9 +2,11 @@ import type { FastifyInstance } from 'fastify'
 import type { Inbox } from '../inbox.js'
 import { registerAwsQueryRoute } from './aws-query.js'
 import { registerBrevo } from './brevo.js'
+import type { MessagingContext } from './capture.js'
 import { createProviderContext, type ProviderKeys } from './context.js'
 import { registerEcomail } from './ecomail.js'
 import { registerMailgun } from './mailgun.js'
+import { registerMessagingProviders } from './messaging.js'
 import { registerPostmark } from './postmark.js'
 import { registerSendgrid } from './sendgrid.js'
 import { registerSes } from './ses.js'
@@ -13,7 +15,12 @@ import type { ProviderId } from './types.js'
 export type ProviderOptions = {
     keys: ProviderKeys
     maxMessageSize: number
+    messaging: MessagingContext
 }
+
+const awsSecrets = (keys: ProviderKeys) => (): Map<string, string> | null => keys.ses === undefined
+    ? null
+    : new Map(keys.ses.map((entry) => [entry.slice(0, entry.indexOf(':')), entry.slice(entry.indexOf(':') + 1)]))
 
 export const PROVIDERS: ProviderId[] = ['ses', 'mailgun', 'postmark', 'sendgrid', 'brevo', 'ecomail']
 
@@ -54,5 +61,6 @@ export const registerProviders = (app: FastifyInstance, inbox: Inbox, options: P
         registerSendgrid(scope, context)
         registerBrevo(scope, context)
         registerEcomail(scope, context)
+        registerMessagingProviders(scope, options.messaging, awsSecrets(options.keys))
     },
 )

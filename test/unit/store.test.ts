@@ -36,7 +36,12 @@ describe('parseSearchQuery', () => {
             hasAttachment: true,
             unread: false,
             pinned: true,
+            kind: [],
         })
+    })
+
+    it('reads the message type', () => {
+        expect(parseSearchQuery('is:sms is:PUSH is:email is:fax').kind).toEqual(['sms', 'push', 'email'])
     })
 })
 

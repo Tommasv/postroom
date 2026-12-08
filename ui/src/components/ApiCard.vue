@@ -11,6 +11,14 @@ const emit = defineEmits<{
     search: [query: string]
 }>()
 
+const ACCOUNT_LABELS: Record<string, string> = {
+    mailgun: 'Domain',
+    twilio: 'Account',
+    fcm: 'Project',
+    apns: 'Topic',
+    webpush: 'VAPID subject',
+}
+
 const OPEN_KEY = 'postroom.apiCardOpen'
 const open = ref(window.localStorage.getItem(OPEN_KEY) !== '0')
 const copied = ref(false)
@@ -63,7 +71,7 @@ const format = (value: unknown): string => typeof value === 'string' ? value : J
                     </button>
                 </dd>
                 <template v-if="api.account">
-                    <dt>{{ api.provider === 'mailgun' ? 'Domain' : 'Key' }}</dt>
+                    <dt>{{ ACCOUNT_LABELS[api.provider] ?? 'Key' }}</dt>
                     <dd class="mono value">{{ api.account }}</dd>
                 </template>
                 <template v-if="api.batch">

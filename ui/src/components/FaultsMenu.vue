@@ -29,8 +29,9 @@ const MODES: Array<{
     {
         id: 'reject',
         label: 'Rejected recipient',
-        hint: 'APIs answer with the provider\'s rejected recipient error, SMTP answers 550. Use it to test '
-            + 'bounce handling.',
+        hint: 'APIs answer with the provider\'s rejected recipient error (an invalid or expired device token '
+            + 'for push, an undeliverable number for SMS), SMTP answers 550. Use it to test bounce handling and '
+            + 'token cleanup.',
     },
     {
         id: 'delay',

@@ -93,6 +93,7 @@ export const registerMailhogApi = (app: FastifyInstance, inbox: Inbox) => {
     const page = (filter: MessageFilter, start: number, limit: number) => {
         const result = store.list({
             ...filter,
+            kind: 'email',
             offset: start,
             limit,
         })
@@ -116,7 +117,7 @@ export const registerMailhogApi = (app: FastifyInstance, inbox: Inbox) => {
         const message = store.get(id)
         const raw = store.raw(id)
 
-        return message === null || raw === null ? null : toMailhogMessage(message, raw)
+        return message === null || raw === null || message.kind !== 'email' ? null : toMailhogMessage(message, raw)
     }
 
     const removeOne = (id: string): boolean => {

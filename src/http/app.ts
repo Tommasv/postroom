@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import fastifyStatic from '@fastify/static'
-import Fastify, { type FastifyInstance } from 'fastify'
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import type { Caniemail } from '../checks/caniemail.js'
 import {
     caniemailWithProfile,
@@ -21,8 +21,12 @@ import { extractCodes, extractLinks } from '../mail/extract.js'
 import { htmlToMessage, looksLikeHtml } from '../mail/import.js'
 import { parseMessage, readAttachment, readAttachmentByCid } from '../mail/parse.js'
 import { renderPreview, type ImageMode } from '../preview/render.js'
+import { textDetail } from '../messaging/detail.js'
+import type { MessagingContext } from '../providers/capture.js'
 import type { ProviderKeys } from '../providers/context.js'
 import { registerProviders } from '../providers/index.js'
+import type { WebPushSubscriptions } from '../providers/messaging.js'
+import { INTERCEPTED_HOSTS } from '../providers/tls.js'
 import type { MessageFilter, StoredMessage } from '../store/store.js'
 import type { Settings, SettingsValues } from '../settings.js'
 import { registerMailhogApi } from './mailhog.js'
@@ -37,6 +41,10 @@ export type HttpOptions = {
     maxImportSize: number
     auth: Credentials | null
     apiKeys: ProviderKeys
+    messaging: MessagingContext
+    subscriptions: WebPushSubscriptions
+    authorityPem: string
+    tlsPort: number | null
 }
 
 type IdParams = {
@@ -52,6 +60,7 @@ type ListQuery = {
     subject?: string
     source?: string
     channel?: string
+    kind?: string
     since?: string
     limit?: string
     offset?: string
@@ -71,6 +80,7 @@ const filterFrom = (query: ListQuery): MessageFilter => ({
     subject: query.subject === '' ? undefined : query.subject,
     source: query.source === '' ? undefined : query.source,
     channel: query.channel === '' ? undefined : query.channel,
+    kind: query.kind === 'email' || query.kind === 'sms' || query.kind === 'push' ? query.kind : undefined,
     since: query.since === undefined || query.since === '' ? undefined : new Date(query.since).getTime()
         || Number(query.since),
 })
@@ -94,6 +104,7 @@ const summary = (message: StoredMessage) => {
         pinned: message.pinned,
         source: message.source,
         channel: message.channel,
+        kind: message.kind,
         score: report?.score ?? null,
         regressed: report?.baseline?.regressed ?? false,
         errors: report?.errors ?? 0,
@@ -142,6 +153,8 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
         name: 'Postroom',
         version: options.version,
         smtpPort: options.smtpPort,
+        tlsPort: options.tlsPort,
+        interceptedHosts: INTERCEPTED_HOSTS,
         caniemailUpdatedAt: options.caniemail.updatedAt,
         localHosts: options.settings.localHosts(),
         clients: clientsWithProfile(options.settings.seznamProfile()).map((client) => ({
@@ -191,6 +204,13 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
             return reply.code(404).send({
                 error: 'Message not found',
             })
+        }
+
+        if (message.kind !== 'email') {
+            return {
+                ...summary(message),
+                ...textDetail(message, raw),
+            }
         }
 
         const { from, to, ...parsed } = await parseMessage(raw)
@@ -364,11 +384,19 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
 
     app.get<IdParams>('/api/messages/:id/raw', async (request, reply) => {
         const raw = store.raw(request.params.id)
+        const kind = store.get(request.params.id)?.kind
 
         if (raw === null) {
             return reply.code(404).send({
                 error: 'Message not found',
             })
+        }
+
+        if (kind !== 'email') {
+            return reply
+                .header('Content-Type', 'text/plain; charset=utf-8')
+                .header('Content-Disposition', `inline; filename="${request.params.id}.txt"`)
+                .send(raw)
         }
 
         return reply
@@ -848,7 +876,103 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
     registerProviders(app, inbox, {
         keys: options.apiKeys,
         maxMessageSize: options.maxImportSize,
+        messaging: options.messaging,
     })
+
+    app.get('/api/ca.pem', async (_request, reply) => reply
+        .header('Content-Type', 'application/x-pem-file')
+        .header('Content-Disposition', 'attachment; filename="postroom-ca.pem"')
+        .send(options.authorityPem))
+
+    const subscriptionView = (id: string, subscription: ReturnType<WebPushSubscriptions['all']>[number],
+        base: string) => ({
+        id,
+        label: subscription.label,
+        createdAt: new Date(subscription.createdAt).toISOString(),
+        applicationServerKey: subscription.applicationServerKey,
+        subscription: {
+            endpoint: `${base}/push/${id}`,
+            expirationTime: null,
+            keys: {
+                p256dh: subscription.keys.publicKey,
+                auth: subscription.keys.auth,
+            },
+        },
+    })
+
+    const defaultPushBase = (request: FastifyRequest): string => options.tlsPort === null
+        ? `${request.protocol}://${request.host}`
+        : `https://${request.hostname}${options.tlsPort === 443 ? '' : `:${options.tlsPort}`}`
+
+    const endpointBase = (value: unknown, fallback: string): string | null => {
+        if (typeof value !== 'string' || value.trim() === '') {
+            return fallback
+        }
+
+        try {
+            const url = new URL(value.trim())
+
+            return ['http:', 'https:'].includes(url.protocol) ? url.origin : null
+        } catch {
+            return null
+        }
+    }
+
+    app.get<{
+        Querystring: {
+            base?: string
+        }
+    }>('/api/webpush/subscriptions', async (request, reply) => {
+        const base = endpointBase(request.query.base, defaultPushBase(request))
+
+        if (base === null) {
+            return reply.code(400).send({
+                error: 'base must be an http or https address',
+            })
+        }
+
+        return options.subscriptions.all().map((subscription) => subscriptionView(subscription.id, subscription,
+            base))
+    })
+
+    app.post<{
+        Body: {
+            label?: unknown
+            applicationServerKey?: unknown
+            base?: unknown
+        } | null
+    }>('/api/webpush/subscriptions', async (request, reply) => {
+        const body = request.body ?? {}
+        const base = endpointBase(body.base, defaultPushBase(request))
+        const key = typeof body.applicationServerKey === 'string' ? body.applicationServerKey.trim() : ''
+
+        if (base === null) {
+            return reply.code(400).send({
+                error: 'base must be an http or https address',
+            })
+        }
+
+        if (key !== '' && Buffer.from(key, 'base64url').length !== 65) {
+            return reply.code(400).send({
+                error: 'applicationServerKey must be the base64url VAPID public key (65 bytes)',
+            })
+        }
+
+        const label = typeof body.label === 'string' ? body.label.trim().slice(0, 100) : ''
+        const created = options.subscriptions.create(label, key === '' ? null : key)
+
+        return reply.code(201).send(subscriptionView(created.id, {
+            id: created.id,
+            ...created.subscription,
+        }, base))
+    })
+
+    app.delete<IdParams>('/api/webpush/subscriptions/:id', async (request, reply) => options.subscriptions
+        .remove(request.params.id)
+        ? reply.code(204).send()
+        : reply.code(404).send({
+            error: 'Subscription not found',
+        }))
 
     if (options.uiDir !== null && existsSync(options.uiDir)) {
         app.register(fastifyStatic, {

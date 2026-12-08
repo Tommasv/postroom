@@ -36,7 +36,7 @@ RUN printf '#!/bin/sh\nexec node /opt/postroom/dist/server/cli.js "$@"\n' > /usr
     && chmod +x /usr/local/bin/postroom \
     && mkdir -p /app/data && chown -R node:node /app
 USER node
-EXPOSE 1025 8025
+EXPOSE 1025 8025 443
 HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=10 \
     CMD node -e "fetch('http://127.0.0.1:8025/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 CMD ["node", "/opt/postroom/dist/server/main.js"]

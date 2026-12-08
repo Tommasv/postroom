@@ -17,6 +17,7 @@ export type MessageSummary = {
     pinned: boolean
     source: string
     channel: string
+    kind: 'email' | 'sms' | 'push'
     score: number | null
     regressed: boolean
     errors: number
@@ -177,6 +178,8 @@ export type Info = {
     name: string
     version: string
     smtpPort: number
+    tlsPort: number | null
+    interceptedHosts: string[]
     caniemailUpdatedAt: string
     localHosts: string[]
     clients: ClientInfo[]
@@ -558,6 +561,13 @@ const PROVIDER_NAMES: Record<string, string> = {
     sendgrid: 'SendGrid',
     brevo: 'Brevo',
     ecomail: 'Ecomail',
+    twilio: 'Twilio',
+    vonage: 'Vonage',
+    sns: 'Amazon SNS',
+    gosms: 'GoSMS',
+    fcm: 'Firebase',
+    apns: 'APNs',
+    webpush: 'Web Push',
 }
 
 export const providerName = (channel: string): string => PROVIDER_NAMES[channel]

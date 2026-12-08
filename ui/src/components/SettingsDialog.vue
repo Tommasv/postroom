@@ -6,6 +6,7 @@ import { api, sendJson, type SeznamState, type SettingsResponse } from '../api'
 const emit = defineEmits<{
     close: []
     seznam: []
+    messaging: []
 }>()
 
 const seznam = ref<SeznamState | null>(null)
@@ -152,6 +153,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                     </p>
                     <button class="btn" @click="emit('seznam')">
                         {{ seznam?.profile ? 'Edit the Seznam Email profile' : 'Test Seznam Email' }}
+                        <ChevronRight class="icon" />
+                    </button>
+                </section>
+                <section>
+                    <h3>SMS and push</h3>
+                    <p class="muted">
+                        Addresses for each provider, the certificate authority for HTTPS interception and Web Push
+                        subscriptions.
+                    </p>
+                    <button class="btn" @click="emit('messaging')">
+                        Set up SMS and push
                         <ChevronRight class="icon" />
                     </button>
                 </section>

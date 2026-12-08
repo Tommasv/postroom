@@ -8,6 +8,15 @@
   are verified with SigV4 when `POSTROOM_API_KEYS` lists the key. Search with `via:` and `batch:`.
 - Fault simulation covers the provider APIs in each provider's error format and adds an invalid key mode (`535`
   over SMTP).
+- SMS and push notifications: Twilio, Vonage (SMS and Messages API), Amazon SNS, GoSMS, Firebase Cloud Messaging
+  (HTTP v1), Apple Push Notification service and Web Push land in the inbox next to the mail, with the answer their
+  SDKs expect. Services whose SDKs have no address setting are reached through HTTPS interception with Postroom's
+  own certificate authority. Filter by type or search with `is:sms`, `is:push` and `is:email`.
+- SMS detail: phone preview, characters, GSM-7 or UCS-2, billed parts, the characters that switch to UCS-2 with their
+  replacements and where each part ends. Push detail: iOS and Android lock screen and browser previews, cut-off text,
+  silent messages, payload size, data and the request.
+- Fault simulation answers SMS and push requests with each service's error, such as an invalid device token or an
+  undeliverable number.
 
 ## 0.3.0
 

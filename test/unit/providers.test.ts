@@ -22,6 +22,7 @@ const create = (auth: string | undefined, keys: string) => createPostroom({
     editorUrl: 'phpstorm://open?file={file}&line={line}',
     auth: parseCredentials(auth),
     apiKeys: parseProviderKeys(keys),
+    tlsPort: null,
 })
 
 const postroom = create('team:s3cret', 'postmark=pm-token,mailgun=key-1,mailgun=key-2')

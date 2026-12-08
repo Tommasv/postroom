@@ -43,7 +43,17 @@ services:
             POSTROOM_LOCAL_HOSTS: '*.example.test'
             POSTROOM_API_KEYS: 'ses=AKIAPOSTROOMEXAMPLE:postroom-example-secret,mailgun=key-example,postmark=postmark-example-token,sendgrid=SG.example,brevo=xkeysib-example,ecomail=ecomail-example'
         networks:
-            - sandbox
+            sandbox:
+                aliases:
+                    - fcm.googleapis.com
+                    - oauth2.googleapis.com
+                    - api.push.apple.com
+                    - api.sandbox.push.apple.com
+                    - api.development.push.apple.com
+                    - api.twilio.com
+                    - rest.nexmo.com
+                    - api.nexmo.com
+                    - app.gosms.eu
 
     e2e:
         profiles: [test]
@@ -94,6 +104,30 @@ services:
         profiles: [compat]
         build:
             context: test/compat/php
+        environment:
+            POSTROOM_URL: http://sut:8025
+        networks:
+            - sandbox
+        depends_on:
+            sut:
+                condition: service_healthy
+
+    compat-messaging-js:
+        profiles: [compat]
+        build:
+            context: test/compat/messaging-js
+        environment:
+            POSTROOM_URL: http://sut:8025
+        networks:
+            - sandbox
+        depends_on:
+            sut:
+                condition: service_healthy
+
+    compat-messaging-php:
+        profiles: [compat]
+        build:
+            context: test/compat/messaging-php
         environment:
             POSTROOM_URL: http://sut:8025
         networks:

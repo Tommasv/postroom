@@ -1,0 +1,14 @@
+{
+    "name": "postroom-compat-messaging-js",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "@aws-sdk/client-sns": "*",
+        "@parse/node-apn": "*",
+        "@vonage/messages": "*",
+        "@vonage/server-sdk": "*",
+        "firebase-admin": "*",
+        "twilio": "*",
+        "web-push": "*"
+    }
+}

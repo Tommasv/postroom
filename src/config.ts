@@ -19,6 +19,7 @@ export type Config = {
     editorUrl: string
     auth: Credentials | null
     apiKeys: ProviderKeys
+    tlsPort: number | null
 }
 
 export type Credentials = {
@@ -87,5 +88,8 @@ export const loadConfig = (): Config => {
         editorUrl: process.env.POSTROOM_EDITOR_URL ?? DEFAULT_EDITOR_URL,
         auth: parseCredentials(process.env.POSTROOM_AUTH),
         apiKeys: parseProviderKeys(process.env.POSTROOM_API_KEYS),
+        tlsPort: process.env.POSTROOM_TLS_LISTEN_PORT === 'off'
+            ? null
+            : numberFromEnv('POSTROOM_TLS_LISTEN_PORT', 443),
     }
 }
