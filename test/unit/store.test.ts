@@ -24,13 +24,15 @@ const add = async (store: ReturnType<typeof createStore>, subject: string, to: s
 
 describe('parseSearchQuery', () => {
     it('splits operators from free text', () => {
-        expect(parseSearchQuery('to:anna@x.test subject:"Reset password" project:cne has:attachment is:pinned hello')
-            .valueOf()).toEqual({
+        expect(parseSearchQuery('to:anna@x.test subject:"Reset password" project:cne via:SES batch:b-1 has:attachment '
+            + 'is:pinned hello').valueOf()).toEqual({
             text: 'hello',
             from: [],
             to: ['anna@x.test'],
             subject: ['Reset password'],
             source: ['cne'],
+            channel: ['ses'],
+            batch: ['b-1'],
             hasAttachment: true,
             unread: false,
             pinned: true,
