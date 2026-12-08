@@ -380,6 +380,10 @@ onMounted(async () => {
             />
             <div v-else-if="tab === 'text'" class="card text-card">
                 <pre v-if="message.text">{{ message.text }}</pre>
+                <p v-else-if="message.html === null && message.api?.template?.rendered === false" class="muted">
+                    No body: {{ providerName(message.api.provider) }} fills it in from the template
+                    {{ message.api.template.id }}.
+                </p>
                 <p v-else class="muted">This message has no plain-text part.</p>
             </div>
             <div v-else-if="tab === 'headers'" class="card table-card">

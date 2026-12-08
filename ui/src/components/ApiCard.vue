@@ -95,7 +95,10 @@ const format = (value: unknown): string => typeof value === 'string' ? value : J
                     <strong>Template</strong>
                     <span class="mono">{{ api.template.id }}</span>
                 </div>
-                <p v-if="! api.template.rendered" class="notice">
+                <p v-if="api.template.rendered" class="muted small">
+                    Filled in by Postroom with the variables below.
+                </p>
+                <p v-else class="notice">
                     <TriangleAlert class="icon-sm" />
                     <span>
                         The provider fills in this template, so Postroom only has the variables below. The preview and
