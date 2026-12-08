@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Provider APIs: the official SDKs of Amazon SES (v1 and v2), Mailgun, Postmark, SendGrid, Brevo and Ecomail can
   send to Postroom. Each API answers like the provider, the message lands in the inbox with all checks, and the
