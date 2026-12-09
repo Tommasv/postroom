@@ -134,9 +134,10 @@ export default tseslint.config(
         },
     },
     {
-        files: ['test/compat/**/*.mjs'],
+        files: ['test/compat/**/*.mjs', 'scripts/demo/*.mjs'],
         languageOptions: {
-            globals: Object.fromEntries(['Buffer', 'FormData', 'URL', 'console', 'fetch', 'process']
+            globals: Object.fromEntries(['Buffer', 'FormData', 'URL', 'URLSearchParams', 'console', 'fetch', 'process',
+                'setTimeout']
                 .map((name) => [name, 'readonly'])),
         },
     },

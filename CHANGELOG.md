@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- README rewritten for first-time users: a screenshot and animation from a made-up shop, a one-command start, a
+  comparison with MailHog, Mailpit, Mailtrap, Litmus and Email on Acid, and the project status. The reference parts
+  moved to `docs/`.
+- `docker compose --profile demo run --rm demo` regenerates the README screenshots and animation.
 - `POSTROOM_TLS_HOSTS` adds names to the HTTPS certificate served to clients that send no host name (SNI). The
   default certificate no longer carries a container name from a particular setup.
 

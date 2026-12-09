@@ -136,8 +136,39 @@ services:
             sut:
                 condition: service_healthy
 
+    demo-postroom:
+        profiles: [demo]
+        build:
+            context: .
+            target: runtime
+        image: postroom:local
+        environment:
+            POSTROOM_DATA_DIR: ':memory:'
+        networks:
+            demo:
+                aliases:
+                    - postroom
+
+    demo:
+        profiles: [demo]
+        build:
+            context: scripts/demo
+        environment:
+            POSTROOM_URL: http://postroom:8025
+            POSTROOM_SMTP: postroom:1025
+            DEMO_OUTPUT: /out
+        volumes:
+            - ./docs/images:/out
+        networks:
+            - demo
+        depends_on:
+            demo-postroom:
+                condition: service_healthy
+
 networks:
     sandbox:
+        internal: true
+    demo:
         internal: true
 
 volumes:
