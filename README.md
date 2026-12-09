@@ -9,7 +9,8 @@ will fare in Outlook, Gmail and Apple Mail: a drop-in replacement for MailHog wi
 </picture>
 
 ```bash
-docker run -d --name postroom -v postroom-data:/app/data -p 1025:1025 -p 8025:8025 ghcr.io/tommasv/postroom:0.4
+docker run -d --name postroom -p 1025:1025 -p 8025:8025 \
+    -v postroom-data:/app/data ghcr.io/tommasv/postroom:0.4
 ```
 
 Point your app's SMTP settings at `localhost:1025` and open <http://localhost:8025>.
@@ -77,18 +78,27 @@ The full list is in [Features](docs/features.md).
 Run the published image (amd64 and arm64):
 
 ```bash
-docker run -d --name postroom -v postroom-data:/app/data -p 1025:1025 -p 8025:8025 ghcr.io/tommasv/postroom:0.4
+docker run -d --name postroom -p 1025:1025 -p 8025:8025 \
+    -v postroom-data:/app/data ghcr.io/tommasv/postroom:0.4
 ```
 
-- SMTP: `localhost:1025`, no TLS, any or no credentials. From another container on the same Docker network use
+- SMTP: `localhost:1025`, no TLS, any or no credentials. From another container on the same user-defined Docker network use
   `postroom:1025`.
 - Web UI and API: <http://localhost:8025>
 
 Send a test email without an app:
 
 ```bash
-printf 'From: shop@example.test\r\nTo: jane@example.test\r\nSubject: Hello\r\nContent-Type: text/html\r\n\r\n<p style="margin:auto">Hello</p>\r\n' > hello.eml
-curl smtp://localhost:1025 --mail-from shop@example.test --mail-rcpt jane@example.test --upload-file hello.eml
+cat > hello.eml <<'EOF'
+From: shop@example.test
+To: jane@example.test
+Subject: Hello
+Content-Type: text/html
+
+<p style="margin:auto">Hello from the shop</p>
+EOF
+curl smtp://localhost:1025 --mail-from shop@example.test --mail-rcpt jane@example.test \
+    --upload-file hello.eml
 ```
 
 Or from a clone, with Docker Compose (builds the image locally):
