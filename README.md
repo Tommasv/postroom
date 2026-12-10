@@ -9,7 +9,8 @@ will fare in Outlook, Gmail and Apple Mail: a drop-in replacement for MailHog wi
 </picture>
 
 ```bash
-docker run -d --name postroom -p 1025:1025 -p 8025:8025 \
+docker run -d --name postroom \
+    -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 \
     -v postroom-data:/app/data ghcr.io/tommasv/postroom:0.4
 ```
 
@@ -78,13 +79,16 @@ The full list is in [Features](docs/features.md).
 Run the published image (amd64 and arm64):
 
 ```bash
-docker run -d --name postroom -p 1025:1025 -p 8025:8025 \
+docker run -d --name postroom \
+    -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 \
     -v postroom-data:/app/data ghcr.io/tommasv/postroom:0.4
 ```
 
-- SMTP: `localhost:1025`, no TLS, any or no credentials. From another container on the same user-defined Docker network use
-  `postroom:1025`.
+- SMTP: `localhost:1025`, plain SMTP, any or no credentials. From another container on the same user-defined Docker
+  network use `postroom:1025`. STARTTLS and SMTPS can be turned on, see [SMTP over TLS](docs/configuration.md#smtp-over-tls).
 - Web UI and API: <http://localhost:8025>
+- The ports are published on `127.0.0.1` only, so nobody else on your network can read your mail. To share it, see
+  [Running on a server](docs/configuration.md#running-on-a-server).
 
 Send a test email without an app:
 

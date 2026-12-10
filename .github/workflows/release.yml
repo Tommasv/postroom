@@ -1,0 +1,94 @@
+name: Release
+
+# Pushing a tag such as v0.5.0 runs every check, publishes the amd64 and arm64 image to ghcr.io as 0.5.0, 0.5 and
+# latest, verifies both platforms in the registry and creates the GitHub release from the CHANGELOG section.
+on:
+    push:
+        tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+    contents: read
+
+env:
+    IMAGE: ghcr.io/tommasv/postroom
+
+jobs:
+    version:
+        name: Version matches the tag
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - run: |
+                  version="${GITHUB_REF_NAME#v}"
+                  test "$(jq -r .version package.json)" = "$version" \
+                      || { echo "::error::package.json version is not $version"; exit 1; }
+                  grep -q "org.opencontainers.image.version=\"$version\"" Dockerfile \
+                      || { echo "::error::Dockerfile image version is not $version"; exit 1; }
+                  grep -qx "## $version" CHANGELOG.md \
+                      || { echo "::error::CHANGELOG.md has no ## $version section"; exit 1; }
+
+    checks:
+        name: Checks
+        needs: version
+        uses: ./.github/workflows/ci.yml
+
+    publish:
+        name: Publish image and release
+        needs: checks
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+            packages: write
+        steps:
+            - uses: actions/checkout@v7
+            - uses: docker/setup-qemu-action@v4
+            - uses: docker/setup-buildx-action@v4
+            - uses: docker/login-action@v4
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - id: meta
+              uses: docker/metadata-action@v6
+              with:
+                  images: ${{ env.IMAGE }}
+                  tags: |
+                      type=semver,pattern={{version}}
+                      type=semver,pattern={{major}}.{{minor}}
+            - uses: docker/build-push-action@v7
+              with:
+                  context: .
+                  target: runtime
+                  platforms: linux/amd64,linux/arm64
+                  push: true
+                  provenance: false
+                  tags: ${{ steps.meta.outputs.tags }}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
+            - name: Verify both platforms in the registry
+              run: |
+                  version="${GITHUB_REF_NAME#v}"
+                  for tag in "$version" "${version%.*}" latest; do
+                      platforms="$(docker buildx imagetools inspect "$IMAGE:$tag" --raw \
+                          | jq -r '[.manifests[].platform | "\(.os)/\(.architecture)"] | sort | join(",")')"
+                      echo "$IMAGE:$tag: $platforms"
+                      test "$platforms" = "linux/amd64,linux/arm64" \
+                          || { echo "::error::$IMAGE:$tag has $platforms"; exit 1; }
+                  done
+                  docker run -d --name postroom "$IMAGE:$version"
+                  for attempt in $(seq 30); do
+                      status="$(docker inspect -f '{{.State.Health.Status}}' postroom)"
+                      [ "$status" = healthy ] && exit 0
+                      sleep 2
+                  done
+                  docker logs postroom
+                  echo "::error::$IMAGE:$version did not become healthy"
+                  exit 1
+            - name: GitHub release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  version="${GITHUB_REF_NAME#v}"
+                  awk -v heading="## $version" '$0 == heading { found = 1; next } found && /^## / { exit } found' \
+                      CHANGELOG.md > notes.md
+                  gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md

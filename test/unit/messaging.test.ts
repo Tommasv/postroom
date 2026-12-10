@@ -24,6 +24,9 @@ const postroom = createPostroom({
     apiKeys: {},
     tlsPort: 0,
     tlsHosts: ['relay.example.test'],
+    smtpStarttls: false,
+    smtpsPort: null,
+    allowedHosts: [],
 })
 const team = {
     authorization: `Basic ${Buffer.from('team:s3cret').toString('base64')}`,

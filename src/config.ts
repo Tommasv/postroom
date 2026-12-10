@@ -21,6 +21,9 @@ export type Config = {
     apiKeys: ProviderKeys
     tlsPort: number | null
     tlsHosts: string[]
+    smtpStarttls: boolean
+    smtpsPort: number | null
+    allowedHosts: string[]
 }
 
 export type Credentials = {
@@ -44,6 +47,26 @@ const numberFromEnv = (name: string, fallback: number): number => {
     }
 
     return parsed
+}
+
+const switchFromEnv = (name: string): boolean => {
+    const value = (process.env[name] ?? '').trim().toLowerCase()
+
+    if (['', 'off', 'false', '0', 'no'].includes(value)) {
+        return false
+    }
+
+    if (['on', 'true', '1', 'yes'].includes(value)) {
+        return true
+    }
+
+    throw new Error(`${name} must be on or off, got "${process.env[name]}"`)
+}
+
+const optionalPortFromEnv = (name: string): number | null => {
+    const value = process.env[name]
+
+    return value === undefined || value === '' || value === 'off' ? null : numberFromEnv(name, 0)
 }
 
 export const parseCredentials = (value: string | undefined): Credentials | null => {
@@ -93,5 +116,8 @@ export const loadConfig = (): Config => {
             ? null
             : numberFromEnv('POSTROOM_TLS_LISTEN_PORT', 443),
         tlsHosts: parseHostList(process.env.POSTROOM_TLS_HOSTS),
+        smtpStarttls: switchFromEnv('POSTROOM_SMTP_STARTTLS'),
+        smtpsPort: optionalPortFromEnv('POSTROOM_SMTPS_LISTEN_PORT'),
+        allowedHosts: parseHostList(process.env.POSTROOM_ALLOWED_HOSTS),
     }
 }

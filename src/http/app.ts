@@ -29,6 +29,7 @@ import type { WebPushSubscriptions } from '../providers/messaging.js'
 import { INTERCEPTED_HOSTS } from '../providers/tls.js'
 import type { MessageFilter, StoredMessage } from '../store/store.js'
 import type { Settings, SettingsValues } from '../settings.js'
+import { isAllowedHost } from './hosts.js'
 import { registerMailhogApi } from './mailhog.js'
 
 export type HttpOptions = {
@@ -40,6 +41,8 @@ export type HttpOptions = {
     smtpPort: number
     maxImportSize: number
     auth: Credentials | null
+    /** Extra Host header patterns for the web UI and API, `*` for any; only checked without `auth`. */
+    allowedHosts?: string[]
     apiKeys: ProviderKeys
     messaging: MessagingContext
     subscriptions: WebPushSubscriptions
@@ -124,6 +127,26 @@ export const createHttpApp = (options: HttpOptions): FastifyInstance => {
     })
     const inbox = options.inbox
     const store = inbox.store
+
+    if (options.auth === null) {
+        const allowedHosts = options.allowedHosts ?? []
+
+        app.addHook('onRequest', async (request, reply) => {
+            const host = request.headers.host
+
+            if (
+                request.url === '/api/health'
+                || request.routeOptions.config.provider === true
+                || isAllowedHost(host, [...options.settings.localHosts(), ...allowedHosts])
+            ) {
+                return
+            }
+
+            return reply.code(403).send({
+                error: `Host "${String(host)}" is not allowed. Add it to POSTROOM_ALLOWED_HOSTS or set POSTROOM_AUTH.`,
+            })
+        })
+    }
 
     if (options.auth !== null) {
         const expected = Buffer.from(`Basic ${Buffer.from(`${options.auth.user}:${options.auth.password}`)

@@ -1,0 +1,29 @@
+name: CI
+
+on:
+    push:
+        branches: [master]
+    pull_request:
+    workflow_call:
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        name: Lint, typecheck, unit tests, build
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - run: docker compose run --rm dev
+
+    e2e:
+        name: End-to-end tests
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - run: docker compose --profile test build
+            - run: docker compose --profile test run --rm e2e
+            - run: docker compose --profile test run --rm e2e-php
+            - if: always()
+              run: docker compose --profile test down --volumes

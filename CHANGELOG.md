@@ -6,7 +6,16 @@
   comparison with MailHog, Mailpit, Mailtrap, Litmus and Email on Acid, and the project status. The reference parts
   moved to `docs/`.
 - `docker compose --profile demo run --rm demo` regenerates the README screenshots and animation.
-- `POSTROOM_TLS_HOSTS` adds names to the HTTPS certificate served to clients that send no host name (SNI). The
+- Without `POSTROOM_AUTH`, the web UI and API answer only under IP addresses, names without a dot and the local host
+  patterns, so a web page cannot read the inbox through DNS rebinding. `POSTROOM_ALLOWED_HOSTS` adds names, `*`
+  turns the check off. A setup that opens Postroom under another name without a password needs this variable.
+- Optional SMTP over TLS: `POSTROOM_SMTP_STARTTLS=on` offers STARTTLS on the SMTP port and
+  `POSTROOM_SMTPS_LISTEN_PORT` opens a port with implicit TLS, both with a certificate from Postroom's local authority.
+  Plain SMTP stays the default.
+- The README's `docker run` publishes the ports on `127.0.0.1` only.
+- GitHub Actions run the checks, the end-to-end tests and, every week, the official provider SDK suites; a version tag
+  publishes the multi-arch image to ghcr.io and the GitHub release.
+- `POSTROOM_TLS_HOSTS` adds names to the HTTPS and SMTP certificates served to clients that send no host name (SNI). The
   default certificate no longer carries a container name from a particular setup.
 
 ## 0.4.0

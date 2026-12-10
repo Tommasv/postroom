@@ -18,6 +18,20 @@ internal network, so the SDKs cannot reach the real providers.
 The end-to-end tests run Postroom on an internal Docker network without a default route, so they also prove that
 it works fully offline. ESLint forbids outbound network clients in `src/`.
 
+GitHub Actions run the same commands: the checks and the end-to-end tests on every push to `master` and every pull
+request, the provider SDK suites every Monday (and on demand from the Actions tab), so a new SDK version that breaks
+compatibility shows up without a release.
+
+## Releasing
+
+1. Set the version in `package.json`, `package-lock.json` and the `org.opencontainers.image.version` label in the
+   `Dockerfile`, and rename `## Unreleased` in `CHANGELOG.md` to `## <version>`.
+2. Commit, then push a tag: `git tag v0.5.0 && git push origin master v0.5.0`.
+
+The release workflow checks that the tag matches those three files, runs all checks and end-to-end tests, publishes
+the amd64 and arm64 image to `ghcr.io/tommasv/postroom` as `0.5.0`, `0.5` and `latest`, verifies both platforms in
+the registry and that the image starts healthy, and creates the GitHub release from the changelog section.
+
 To refresh the bundled caniemail data (the only command that downloads anything):
 
 ```bash

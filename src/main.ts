@@ -6,7 +6,8 @@ const postroom = createPostroom(config)
 
 await postroom.start()
 
-console.log(`Postroom: SMTP on ${config.hostname}:${config.smtpPort}, web UI and API on `
+console.log(`Postroom: SMTP on ${config.hostname}:${config.smtpPort}${config.smtpStarttls ? ' (STARTTLS)' : ''}`
+    + `${config.smtpsPort === null ? '' : `, SMTPS on ${config.hostname}:${config.smtpsPort}`}, web UI and API on `
     + `http://${config.hostname}:${config.httpPort}${config.auth === null ? '' : ' (password protected)'}. `
     + 'Messages are stored locally and never delivered.')
 

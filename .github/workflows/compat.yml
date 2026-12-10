@@ -1,0 +1,24 @@
+name: Provider SDKs
+
+# The official provider SDKs change without notice; run their suites against the latest versions every week.
+on:
+    schedule:
+        - cron: '0 6 * * 1'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    compat:
+        name: Official SDKs
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - run: docker compose --profile compat build --pull --no-cache
+            - run: docker compose --profile compat run --rm compat-js
+            - run: docker compose --profile compat run --rm compat-php
+            - run: docker compose --profile compat run --rm compat-messaging-js
+            - run: docker compose --profile compat run --rm compat-messaging-php
+            - if: always()
+              run: docker compose --profile compat down --volumes

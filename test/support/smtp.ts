@@ -1,4 +1,5 @@
-import { connect } from 'node:net'
+import { connect, type Socket } from 'node:net'
+import { connect as tlsConnect, type TLSSocket } from 'node:tls'
 
 export type Attachment = {
     filename: string
@@ -114,3 +115,125 @@ export const sendSmtp = (port: number, host: string, from: string, to: string[],
         socket.on('error', reject)
         socket.on('close', () => resolve(transcript))
     })
+
+export type SecureOptions = {
+    port: number
+    host: string
+    mode: 'starttls' | 'implicit'
+    ca: string
+    servername: string
+}
+
+export type SecureResult = {
+    /** Replies before the connection was encrypted (STARTTLS only). */
+    plain: string[]
+    transcript: string[]
+    authorized: boolean
+}
+
+const lineReader = (socket: Socket) => {
+    const lines: string[] = []
+    let buffer = ''
+    let wake: (() => void) | null = null
+    const onData = (chunk: Buffer | string) => {
+        buffer += chunk.toString()
+
+        for (let index = buffer.indexOf('\r\n'); index !== -1; index = buffer.indexOf('\r\n')) {
+            lines.push(buffer.slice(0, index))
+            buffer = buffer.slice(index + 2)
+        }
+
+        wake?.()
+    }
+
+    socket.on('data', onData)
+
+    return {
+        reply: async (): Promise<string[]> => {
+            const reply: string[] = []
+
+            for (;;) {
+                while (lines.length === 0) {
+                    await new Promise<void>((resolve) => {
+                        wake = resolve
+                    })
+                }
+
+                const line = lines.shift() ?? ''
+
+                reply.push(line)
+
+                if (! /^\d{3}-/.test(line)) {
+                    if (/^[45]/.test(line)) {
+                        throw new Error(`SMTP error: ${line}`)
+                    }
+
+                    return reply
+                }
+            }
+        },
+        detach: () => socket.off('data', onData),
+    }
+}
+
+/** Sends a message over STARTTLS or implicit TLS and verifies the server certificate against `ca`. */
+export const sendSmtpSecure = async (options: SecureOptions, from: string, to: string[], data: string):
+    Promise<SecureResult> => {
+    const plain: string[] = []
+    let socket: TLSSocket
+
+    if (options.mode === 'starttls') {
+        const raw = connect(options.port, options.host)
+        const reader = lineReader(raw)
+
+        plain.push(...await reader.reply())
+        raw.write('EHLO test.example\r\n')
+        plain.push(...await reader.reply())
+        raw.write('STARTTLS\r\n')
+        plain.push(...await reader.reply())
+        reader.detach()
+        socket = tlsConnect({
+            socket: raw,
+            ca: options.ca,
+            servername: options.servername,
+        })
+    } else {
+        socket = tlsConnect({
+            port: options.port,
+            host: options.host,
+            ca: options.ca,
+            servername: options.servername,
+        })
+    }
+
+    await new Promise<void>((resolve, reject) => {
+        socket.once('secureConnect', resolve)
+        socket.once('error', reject)
+    })
+
+    const reader = lineReader(socket)
+    const transcript: string[] = []
+
+    if (options.mode === 'implicit') {
+        transcript.push(...await reader.reply())
+    }
+
+    for (const command of [
+        'EHLO test.example',
+        `MAIL FROM:<${from}>`,
+        ...to.map((recipient) => `RCPT TO:<${recipient}>`),
+        'DATA',
+        `${data.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..')}\r\n.`,
+    ]) {
+        socket.write(`${command}\r\n`)
+        transcript.push(...await reader.reply())
+    }
+
+    socket.end('QUIT\r\n')
+
+    return {
+        plain,
+        transcript,
+        authorized: socket.authorized,
+    }
+}
