@@ -4,7 +4,7 @@ Check rendered templates offline, for example before a push. Exit code 1 means i
 (default `error`) were found:
 
 ```bash
-docker run --rm -v "$PWD":/work -w /work ghcr.io/tommasv/postroom:0.4 postroom check var/mail/*.html --client outlook-windows,gmail-web
+docker run --rm -v "$PWD":/work -w /work ghcr.io/tommasv/postroom:0.5 postroom check var/mail/*.html --client outlook-windows,gmail-web
 ```
 
 Options: `--client <id,...>` limits the clients, `--fail-on error|warning|never`,
@@ -23,7 +23,7 @@ makes worse. A GitLab CI example, where an earlier job renders the templates int
 
 ```yaml
 email-check:
-  image: ghcr.io/tommasv/postroom:0.4
+  image: ghcr.io/tommasv/postroom:0.5
   script:
     - postroom check var/mail/*.html --format json --output postroom.json --fail-on never
     - postroom check var/mail/*.html --format codequality --output gl-code-quality.json
@@ -45,7 +45,7 @@ every save, so the inbox shows client checks while you edit a template. The proj
 subject is the `<title>` or the file name:
 
 ```bash
-docker run --rm -v "$PWD/var/mail":/work ghcr.io/tommasv/postroom:0.4 postroom watch /work --url http://host.docker.internal:8025
+docker run --rm -v "$PWD/var/mail":/work ghcr.io/tommasv/postroom:0.5 postroom watch /work --url http://host.docker.internal:8025
 ```
 
 Mark the first good version as the baseline and every save is compared with it.

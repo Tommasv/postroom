@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - README rewritten for first-time users: a screenshot and animation from a made-up shop, a one-command start, a
   comparison with MailHog, Mailpit, Mailtrap, Litmus and Email on Acid, and the project status. The reference parts

@@ -48,8 +48,7 @@ those hosts ends up in Postroom.
 
 A client that sends the host name (SNI) gets a certificate for exactly that name. A client that sends none, for
 example one that connects by IP address, gets a certificate for `postroom`, `localhost`, `127.0.0.1` and `::1`; add
-the name your apps use for the container with `POSTROOM_TLS_HOSTS`, e.g. `POSTROOM_TLS_HOSTS=mail.example.test`. `POSTROOM_TLS_HOSTS`
-comes with the next release; 0.4.0 does not have it yet.
+the name your apps use for the container with `POSTROOM_TLS_HOSTS`, e.g. `POSTROOM_TLS_HOSTS=mail.example.test`.
 
 | Service | How to reach Postroom | Supported |
 |---|---|---|

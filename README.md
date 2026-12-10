@@ -11,7 +11,7 @@ will fare in Outlook, Gmail and Apple Mail: a drop-in replacement for MailHog wi
 ```bash
 docker run -d --name postroom \
     -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 \
-    -v postroom-data:/app/data ghcr.io/tommasv/postroom:0.4
+    -v postroom-data:/app/data ghcr.io/tommasv/postroom:0.5
 ```
 
 Point your app's SMTP settings at `localhost:1025` and open <http://localhost:8025>.
@@ -81,7 +81,7 @@ Run the published image (amd64 and arm64):
 ```bash
 docker run -d --name postroom \
     -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 \
-    -v postroom-data:/app/data ghcr.io/tommasv/postroom:0.4
+    -v postroom-data:/app/data ghcr.io/tommasv/postroom:0.5
 ```
 
 - SMTP: `localhost:1025`, plain SMTP, any or no credentials. From another container on the same user-defined Docker
@@ -132,7 +132,7 @@ who can open it. It is not a sending service and not a replacement for testing i
 | Provider HTTP APIs (SES, Mailgun, Postmark, SendGrid, Brevo, Ecomail) | Yes, their official SDKs | No | No | Its own sending API | — |
 | SMS and push notifications | Yes | No | No | Not stated | — |
 | POP3 | No | No | Yes | Not stated | — |
-| Latest release | 0.4.0, December 2026 | 1.0.1, August 2020 | 1.34.1, November 2026 | Hosted | Hosted |
+| Latest release | 0.5.0, December 2026 | 1.0.1, August 2020 | 1.34.1, November 2026 | Hosted | Hosted |
 
 Compared on 9 December 2026 from each project's own README, documentation and pricing page. Litmus is now part of
 Validity, and Email on Acid is moving into Mailgun Inspect. "Not stated" and "—" mean the documentation does not say;

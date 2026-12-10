@@ -12,10 +12,10 @@
 | `POSTROOM_LISTEN_HOST` | `0.0.0.0` | Address both servers listen on inside the container |
 | `POSTROOM_SMTP_LISTEN_PORT`, `POSTROOM_HTTP_LISTEN_PORT` | `1025`, `8025` | Ports inside the container |
 | `POSTROOM_TLS_LISTEN_PORT` | `443` | HTTPS port for [SMS and push interception](sms-and-push.md) inside the container; `off` turns it off |
-| `POSTROOM_TLS_HOSTS` | | Extra comma-separated names in the HTTPS and SMTP certificates for clients that send no host name (SNI), e.g. the container name your apps use. Not in 0.4.0, comes with the next release |
-| `POSTROOM_SMTP_STARTTLS` | `off` | `on` offers STARTTLS on the SMTP port (see [SMTP over TLS](#smtp-over-tls)). Not in 0.4.0 |
-| `POSTROOM_SMTPS_LISTEN_PORT` | | Port for SMTP with implicit TLS inside the container, e.g. `1465`; unset or `off` keeps it closed. Not in 0.4.0 |
-| `POSTROOM_ALLOWED_HOSTS` | | Extra comma-separated host names or patterns such as `*.dev.example` under which the web UI and API answer without `POSTROOM_AUTH`; `*` allows any (see [Host names](#host-names)). Not in 0.4.0 |
+| `POSTROOM_TLS_HOSTS` | | Extra comma-separated names in the HTTPS and SMTP certificates for clients that send no host name (SNI), e.g. the container name your apps use. |
+| `POSTROOM_SMTP_STARTTLS` | `off` | `on` offers STARTTLS on the SMTP port (see [SMTP over TLS](#smtp-over-tls)) |
+| `POSTROOM_SMTPS_LISTEN_PORT` | | Port for SMTP with implicit TLS inside the container, e.g. `1465`; unset or `off` keeps it closed |
+| `POSTROOM_ALLOWED_HOSTS` | | Extra comma-separated host names or patterns such as `*.dev.example` under which the web UI and API answer without `POSTROOM_AUTH`; `*` allows any (see [Host names](#host-names)) |
 | `POSTROOM_PUBLISHED_SMTP_PORT` | the SMTP listen port | SMTP port shown in the UI when you publish it on another port |
 | `POSTROOM_SMTP_PORT`, `POSTROOM_HTTP_PORT` | `1025`, `8025` | Published ports in `compose.yaml` |
 | `POSTROOM_TEMPLATE_FOLDERS` | | Comma-separated template folders for "Find in template", `path` or `container-path=host-path` |
@@ -47,7 +47,7 @@ implicit TLS (SMTPS, usually 465 in production), or both:
 docker run -d --name postroom \
     -e POSTROOM_SMTP_STARTTLS=on -e POSTROOM_SMTPS_LISTEN_PORT=1465 \
     -p 127.0.0.1:1025:1025 -p 127.0.0.1:1465:1465 -p 127.0.0.1:8025:8025 \
-    -v postroom-data:/app/data ghcr.io/tommasv/postroom
+    -v postroom-data:/app/data ghcr.io/tommasv/postroom:0.5
 ```
 
 - Plain SMTP on port 1025 keeps working with STARTTLS on; clients that do not ask for it are not refused.
@@ -81,5 +81,5 @@ docker run -d --name postroom --restart unless-stopped \
     -e POSTROOM_AUTH='team:a-long-password' \
     -v postroom-data:/app/data \
     -p 127.0.0.1:8025:8025 -p 1025:1025 \
-    ghcr.io/tommasv/postroom:0.4
+    ghcr.io/tommasv/postroom:0.5
 ```
